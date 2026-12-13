@@ -19,7 +19,7 @@ services:
       - {{ .Values.runner.volumes.data }}:/data
       - /var/run/docker.sock:/var/run/docker.sock
       - {{ .TeaChart.TempDir }}/scripts/runner:/scripts
-    entrypoint: /bin/sh -c "/run/secrets/generate_runner_token.sh && /run/secrets/configure_runner.sh && /sbin/tini -- /opt/act/run.sh"
+    entrypoint: /bin/sh -c "/run/secrets/generate_runner_token.sh && /run/secrets/configure_runner.sh && /sbin/tini -- run.sh"
     depends_on:
       - gitea
 

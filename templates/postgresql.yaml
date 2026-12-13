@@ -11,5 +11,5 @@ services:
     networks:
       - gitea
     volumes:
-      - {{ .Values.postgresql.volumes.data }}:/var/lib/postgresql/data
+      - {{ .Values.postgresql.volumes.data }}:/var/lib/postgresql
 {{- end }}
