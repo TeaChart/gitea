@@ -121,7 +121,7 @@ gitea:
 
     image:
       repository: gitea/gitea
-      tag: "1.27.3"
+      tag: "28.4.0"
       rootless: false
 
 ## @section PostgreSQL

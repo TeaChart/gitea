@@ -1,7 +1,7 @@
 name: gitea
 description: teachart for gitea
 version: 0.0.2
-appVersion: 1.27.3
+appVersion: 28.4.0
 composeVersion: 2.24.0
 
 sources:
