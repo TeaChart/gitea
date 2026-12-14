@@ -293,7 +293,7 @@ com.docker.compose.service: gitea
   {{- if not (hasKey .Values.gitea.config "security") -}}
     {{- $_ := set .Values.gitea.config "security" dict -}}
   {{- end -}}
-  {{- if not .Values.gitea.config.repository -}}
+  {{- if not (get .Values.gitea.config "repository") -}}
     {{- $_ := set .Values.gitea.config "repository" dict -}}
   {{- end -}}
   {{- if not (hasKey .Values.gitea.config "oauth2") -}}
@@ -317,17 +317,17 @@ com.docker.compose.service: gitea
   {{- include "gitea.inline_configuration.defaults.server" . -}}
   {{- include "gitea.inline_configuration.defaults.database" . -}}
 
-  {{- if not .Values.gitea.config.repository.ROOT -}}
+  {{- if not (get .Values.gitea.config.repository "ROOT") -}}
     {{- $_ := set .Values.gitea.config.repository "ROOT" "/data/git/gitea-repositories" -}}
   {{- end -}}
-  {{- if not .Values.gitea.config.security.INSTALL_LOCK -}}
+  {{- if not (get .Values.gitea.config.security "INSTALL_LOCK") -}}
     {{- $_ := set .Values.gitea.config.security "INSTALL_LOCK" "true" -}}
   {{- end -}}
   {{- if not (hasKey .Values.gitea.config.metrics "ENABLED") -}}
     {{- $_ := set .Values.gitea.config.metrics "ENABLED" .Values.gitea.metrics.enabled -}}
   {{- end -}}
   {{- /* redis queue */ -}}
-  {{- if (index .Values "redis-cluster").enabled -}}
+  {{- if (get (get .Values "redis-cluster" | default dict) "enabled") -}}
     {{- $_ := set .Values.gitea.config.queue "TYPE" "redis" -}}
     {{- $_ := set .Values.gitea.config.queue "CONN_STR" (include "redis.dns" .) -}}
     {{- $_ := set .Values.gitea.config.session "PROVIDER" "redis" -}}
@@ -354,7 +354,7 @@ com.docker.compose.service: gitea
       {{- $_ := set .Values.gitea.config.cache "HOST" "" -}}
     {{- end -}}
   {{- end -}}
-  {{- if not .Values.gitea.config.indexer.ISSUE_INDEXER_TYPE -}}
+  {{- if not (get .Values.gitea.config.indexer "ISSUE_INDEXER_TYPE") -}}
      {{- $_ := set .Values.gitea.config.indexer "ISSUE_INDEXER_TYPE" "db" -}}
   {{- end -}}
 {{- end -}}
@@ -363,19 +363,19 @@ com.docker.compose.service: gitea
   {{- if not (hasKey .Values.gitea.config.server "HTTP_PORT") -}}
     {{- $_ := set .Values.gitea.config.server "HTTP_PORT" .Values.service.http.port -}}
   {{- end -}}
-  {{- if not .Values.gitea.config.server.PROTOCOL -}}
+  {{- if not (get .Values.gitea.config.server "PROTOCOL") -}}
     {{- $_ := set .Values.gitea.config.server "PROTOCOL" "http" -}}
   {{- end -}}
-  {{- if not (.Values.gitea.config.server.DOMAIN) -}}
+  {{- if not (get .Values.gitea.config.server "DOMAIN") -}}
     {{- $_ := set .Values.gitea.config.server "DOMAIN" (include "gitea.default_domain" .) -}}
   {{- end -}}
-  {{- if not .Values.gitea.config.server.ROOT_URL -}}
+  {{- if not (get .Values.gitea.config.server "ROOT_URL") -}}
     {{- $_ := set .Values.gitea.config.server "ROOT_URL" (printf "%s://%s" (include "gitea.public_protocol" .) .Values.gitea.config.server.DOMAIN) -}}
   {{- end -}}
-  {{- if not .Values.gitea.config.server.SSH_DOMAIN -}}
+  {{- if not (get .Values.gitea.config.server "SSH_DOMAIN") -}}
     {{- $_ := set .Values.gitea.config.server "SSH_DOMAIN" .Values.gitea.config.server.DOMAIN -}}
   {{- end -}}
-  {{- if not .Values.gitea.config.server.SSH_PORT -}}
+  {{- if not (get .Values.gitea.config.server "SSH_PORT") -}}
     {{- $_ := set .Values.gitea.config.server "SSH_PORT" .Values.service.ssh.port -}}
   {{- end -}}
   {{- if not (hasKey .Values.gitea.config.server "SSH_LISTEN_PORT") -}}
@@ -401,7 +401,7 @@ com.docker.compose.service: gitea
 {{- define "gitea.inline_configuration.defaults.database" -}}
   {{- if (index .Values "postgresql" "enabled") -}}
     {{- $_ := set .Values.gitea.config.database "DB_TYPE"   "postgres" -}}
-    {{- if not (.Values.gitea.config.database.HOST) -}}
+    {{- if not (get .Values.gitea.config.database "HOST") -}}
       {{- $_ := set .Values.gitea.config.database "HOST"      (include "postgresql.dns" .) -}}
     {{- end -}}
     {{- $_ := set .Values.gitea.config.database "NAME"      .Values.postgresql.auth.database -}}
