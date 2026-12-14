@@ -1,11 +1,14 @@
 {{- $warnings := list -}}
-{{- if eq (get .Values.gitea.config.cache "ADAPTER") "memory" -}}
+{{- $cache := get .Values.gitea.config "cache" | default dict -}}
+{{- $queue := get .Values.gitea.config "queue" | default dict -}}
+{{- $session := get .Values.gitea.config "session" | default dict -}}
+{{- if eq (get $cache "ADAPTER") "memory" -}}
   {{- $warnings = append $warnings "Gitea uses 'memory' for caching which is not recommended for production use. See https://docs.gitea.com/next/administration/config-cheat-sheet#cache-cache for available options." -}}
 {{- end }}
-{{- if eq (get .Values.gitea.config.queue "TYPE") "level" -}}
+{{- if eq (get $queue "TYPE") "level" -}}
   {{- $warnings = append $warnings "Gitea uses 'leveldb' for queue actions which is not recommended for production use. See https://docs.gitea.com/next/administration/config-cheat-sheet#queue-queue-and-queue for available options." -}}
 {{- end }}
-{{- if eq (get .Values.gitea.config.session "PROVIDER") "memory" -}}
+{{- if eq (get $session "PROVIDER") "memory" -}}
   {{- $warnings = append $warnings "Gitea uses 'memory' for sessions which is not recommended for production use. See https://docs.gitea.com/next/administration/config-cheat-sheet#session-session for available options." -}}
 {{- end }}
 {{- if gt (len $warnings) 0 }}
