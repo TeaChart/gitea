@@ -150,4 +150,4 @@ if [ -f ${GITEA_APP_INI} ]; then
     unset GITEA__SERVER__LFS_JWT_SECRET
 fi
 
-environment-to-ini -o $GITEA_APP_INI
+environment-to-ini --config "${GITEA_APP_INI}"

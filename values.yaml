@@ -138,7 +138,7 @@ postgresql:
     registry: ""
     repository: postgres
     # Overrides the image tag whose default is the chart appVersion.
-    tag: "16.1"
+    tag: "19.0"
     digest: ""
     pullPolicy: IfNotPresent
     fullOverride: ""
@@ -169,7 +169,7 @@ runner:
     registry: ""
     repository: gitea/act_runner
     # Overrides the image tag whose default is the chart appVersion.
-    tag: "0.2.6"
+    tag: "0.6.1"
     digest: ""
     pullPolicy: IfNotPresent
     fullOverride: ""
@@ -181,4 +181,4 @@ runner:
     config: ./runner/config
 
   ## @param runner.runner_labels act runner labels
-  labels: ubuntu-latest:docker://node:16-bullseye,ubuntu-22.04:docker://node:16-bullseye,ubuntu-20.04:docker://node:16-bullseye,ubuntu-18.04:docker://node:16-buster
+  labels: ubuntu-latest:docker://node:24-bookworm,ubuntu-24.04:docker://node:24-bookworm,ubuntu-22.04:docker://node:24-bookworm
