@@ -9,6 +9,13 @@ services:
       GITEA_RUNNER_NAME: {{ .Values.runner.name }}
       GITEA_RUNNER_REGISTRATION_TOKEN_FILE: /token
       GITEA_RUNNER_LABELS: {{ .Values.runner.labels }}
+    x-kubernetes:
+      serviceAccountName: runner
+      excludeVolumes:
+        - /var/run/docker.sock
+        - /scripts
+      environment:
+        GITEA_RUNNER_LABELS: {{ .Values.runner.kubernetes.labels | quote }}
     secrets:
       - generate_runner_token.sh
       - configure_runner.sh
@@ -28,4 +35,39 @@ secrets:
     file: {{ .TeaChart.TempDir }}/scripts/runner/generate_runner_token.sh
   configure_runner.sh:
     file: {{ .TeaChart.TempDir }}/scripts/runner/configure_runner.sh
+
+x-kubernetes:
+  manifests:
+    - apiVersion: v1
+      kind: ServiceAccount
+      metadata:
+        name: runner
+    - apiVersion: rbac.authorization.k8s.io/v1
+      kind: Role
+      metadata:
+        name: runner
+      rules:
+        - apiGroups: [""]
+          resources: ["pods"]
+          verbs: ["create", "get", "list", "delete"]
+        - apiGroups: [""]
+          resources: ["pods/exec"]
+          verbs: ["create", "get"]
+        - apiGroups: [""]
+          resources: ["pods/log"]
+          verbs: ["get"]
+        - apiGroups: [""]
+          resources: ["secrets"]
+          verbs: ["create", "delete"]
+    - apiVersion: rbac.authorization.k8s.io/v1
+      kind: RoleBinding
+      metadata:
+        name: runner
+      roleRef:
+        apiGroup: rbac.authorization.k8s.io
+        kind: Role
+        name: runner
+      subjects:
+        - kind: ServiceAccount
+          name: runner
 {{- end -}}

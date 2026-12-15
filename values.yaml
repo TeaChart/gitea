@@ -182,3 +182,6 @@ runner:
 
   ## @param runner.runner_labels Gitea Runner labels
   labels: ubuntu-latest:docker://node:24-bookworm,ubuntu-24.04:docker://node:24-bookworm,ubuntu-22.04:docker://node:24-bookworm
+
+  kubernetes:
+    labels: ubuntu-latest:kubernetes://node:24-bookworm,ubuntu-24.04:kubernetes://node:24-bookworm,ubuntu-22.04:kubernetes://node:24-bookworm

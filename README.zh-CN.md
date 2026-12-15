@@ -147,6 +147,8 @@ TeaChart 默认会移除容器并清理 `.teachart/`，宿主机上的数据和�
 
 ### Gitea Runner
 
+转换为 Helm chart 后，Runner 使用 `runner.kubernetes.labels`（例如 `ubuntu-latest:kubernetes://node:24-bookworm`），在 Helm 发布所在的命名空间中为每个任务创建独立的 Pod。Chart 会为 `runner` 服务账号授予[所需权限](https://docs.gitea.com/runner/installation/kubernetes#job-pods)。此模式需要 Kubernetes 1.30 或更高版本，无需 Docker 守护进程。Docker Compose 会忽略 `x-kubernetes`，继续使用 `runner.labels`。
+
 **从 chart 0.0.2 升级。** 仅当运行器日志显示无法加载或使用原有注册信息时，才删除 `./runner/data/.runner` 并重启运行器容器。重新注册成功后，在 Gitea 的**站点管理 > Actions > 运行器**中找到名称与 `runner.name`（默认为 `gitea_runner`）一致的运行器，删除已离线的旧记录。
 
 | 键 | 默认值 | 说明 |
