@@ -163,7 +163,7 @@ TeaChart 默认会移除容器并清理 `.teachart/`，宿主机上的数据和�
 
 ## 已知问题
 
-- **运行器地址。** 获取令牌和注册运行器都使用 `http://gitea:3000`。修改 `service.http.port` 会导致运行器无法连接。如需更改宿主机端口，请修改 `gitea.ports.http`，内部端口保持为 `3000`。
+- **运行器地址和对外 HTTP 地址。** 请将 `service.http.port` 保持为 `3000`，因为运行器使用 `http://gitea:3000` 获取令牌并注册。默认的 `DOMAIN` 和 `ROOT_URL` 由内部端口生成，因此只修改 `gitea.ports.http` 会让对外链接和 HTTP 克隆 URL 仍指向端口 `3000`。请将 `gitea.config.server.ROOT_URL` 设为用户实际可访问的 URL。例如，直接对外开放端口 `8080` 时可使用 `http://git.example.com:8080/`。
 - **配置模式不一致。** [values.schema.json](values.schema.json) 描述了 `gitea.admin_username`、`gitea.admin_password` 和 `mysql`。chart 使用嵌套的 `gitea.admin` 配置和 PostgreSQL。可用配置项请以 [values.yaml](values.yaml) 为准。
 - **相对路径。** `./gitea`、`./postgresql/data`、`./runner/data` 和 `./runner/config` 均相对于 TeaChart 项目目录解析。项目目录默认为当前工作目录。请继续使用同一目录以访问原有数据。
-- **无根模式下的 SSH。** 默认端口映射指向容器端口 `22`，而内置 SSH 服务监听 `2222`。使用默认的无根镜像时，请将 `service.ssh.port` 和 `gitea.config.server.SSH_PORT` 都设为 `2222`，使其与监听端口和宿主机开放的端口一致。
+- **无根模式下的 SSH。** 默认端口映射指向容器端口 `22`，而内置 SSH 服务监听 `2222`。使用默认的无根镜像时，请将 `service.ssh.port` 和 `gitea.config.server.SSH_PORT` 都设为 `2222`，使其与监听端口和宿主机开放的端口一致。`SSH_DOMAIN` 继承 `DOMAIN`，后者默认包含 HTTP 端口。为确保 SSH 克隆 URL 正确，请将 `gitea.config.server.SSH_DOMAIN` 设为可访问且不含端口的主机名，例如 `git.example.com`，本机访问时可使用 `localhost`。

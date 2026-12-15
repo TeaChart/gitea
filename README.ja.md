@@ -163,7 +163,7 @@ teachart uninstall
 
 ## 既知の問題
 
-- **ランナーの接続先。** トークンの取得とランナーの登録にはどちらも `http://gitea:3000` を使用します。`service.http.port` を変更するとランナーが接続できなくなります。ホストの公開ポートを変更するには、内部ポートを `3000` に保ったまま `gitea.ports.http` を変更してください。
+- **ランナーの接続先と公開 HTTP URL。** ランナーはトークンの取得と登録に `http://gitea:3000` を使用するため、`service.http.port` は `3000` のままにしてください。デフォルトの `DOMAIN` と `ROOT_URL` は内部ポートから生成されるため、`gitea.ports.http` だけを変更しても公開リンクと HTTP クローン URL のポートは `3000` のままです。`gitea.config.server.ROOT_URL` にはユーザーが実際にアクセスできる URL を設定してください。たとえば、ポート `8080` を直接公開する場合は `http://git.example.com:8080/` です。
 - **スキーマの不一致。** [values.schema.json](values.schema.json) には `gitea.admin_username`、`gitea.admin_password`、`mysql` が定義されています。チャートでは `gitea.admin` 配下の設定と PostgreSQL を使用します。利用可能な設定項目は [values.yaml](values.yaml) を参照してください。
 - **相対パス。** `./gitea`、`./postgresql/data`、`./runner/data`、`./runner/config` は TeaChart のプロジェクトディレクトリを基準に解決されます。デフォルトは現在の作業ディレクトリです。既存データに引き続きアクセスするには、同じディレクトリを使用してください。
-- **ルートレス環境の SSH。** デフォルトの転送先はコンテナのポート `22` ですが、組み込み SSH サーバーは `2222` で待ち受けます。デフォルトのルートレスイメージを使う場合は、待ち受けポートと公開ポートに合わせて `service.ssh.port` と `gitea.config.server.SSH_PORT` を両方とも `2222` に設定してください。
+- **ルートレス環境の SSH。** デフォルトの転送先はコンテナのポート `22` ですが、組み込み SSH サーバーは `2222` で待ち受けます。デフォルトのルートレスイメージを使う場合は、待ち受けポートと公開ポートに合わせて `service.ssh.port` と `gitea.config.server.SSH_PORT` を両方とも `2222` に設定してください。`SSH_DOMAIN` は `DOMAIN` を継承し、デフォルトでは HTTP ポートも含みます。正しい SSH クローン URL を生成するには、`gitea.config.server.SSH_DOMAIN` に接続可能なホスト名をポート番号なしで指定してください。たとえば `git.example.com`、ローカルから接続する場合は `localhost` を使用します。
