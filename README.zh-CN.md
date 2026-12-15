@@ -147,7 +147,7 @@ TeaChart 默认会移除容器并清理 `.teachart/`，宿主机上的数据和�
 
 ### Gitea Runner
 
-**从 chart 0.0.2 升级。** 仅当运行器日志显示无法加载或使用原有注册信息时，才删除 `./runner/data/.runner` 并重启运行器容器。重新注册成功后，在 Gitea 的**站点管理 > Actions > 运行器**中删除已离线的旧 `gitea_runner` 记录。
+**从 chart 0.0.2 升级。** 仅当运行器日志显示无法加载或使用原有注册信息时，才删除 `./runner/data/.runner` 并重启运行器容器。重新注册成功后，在 Gitea 的**站点管理 > Actions > 运行器**中找到名称与 `runner.name`（默认为 `gitea_runner`）一致的运行器，删除已离线的旧记录。
 
 | 键 | 默认值 | 说明 |
 | --- | --- | --- |

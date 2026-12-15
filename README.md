@@ -147,7 +147,7 @@ Each mapping under `gitea.config` names an INI section. Its entries become `KEY=
 
 ### Gitea Runner
 
-**Upgrading from chart 0.0.2.** Only if the runner logs show that it cannot load or use its previous registration, delete `./runner/data/.runner` and restart the runner container. Once it re-registers, go to **Site Administration > Actions > Runners** in Gitea and remove the old offline `gitea_runner` entry.
+**Upgrading from chart 0.0.2.** Only if the runner logs show that it cannot load or use its previous registration, delete `./runner/data/.runner` and restart the runner container. Once it re-registers, go to **Site Administration > Actions > Runners** in Gitea and remove the old offline entry matching `runner.name` (default `gitea_runner`).
 
 | Key | Default | Description |
 | --- | --- | --- |
