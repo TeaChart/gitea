@@ -157,19 +157,19 @@ postgresql:
   volumes:
     data: ./postgresql/data
 
-## @section Act Runner
+## @section Gitea Runner
 runner:
-  ## @param runner.enabled Enable act runner
+  ## @param runner.enabled Enable Gitea Runner
   enabled: true
 
-  ## @param runner.name Act runner name
+  ## @param runner.name Gitea Runner name
   name: gitea_runner
 
   image:
     registry: ""
-    repository: gitea/act_runner
+    repository: gitea/runner
     # Overrides the image tag whose default is the chart appVersion.
-    tag: "0.6.1"
+    tag: "6.2.0"
     digest: ""
     pullPolicy: IfNotPresent
     fullOverride: ""
@@ -180,5 +180,5 @@ runner:
     data: ./runner/data
     config: ./runner/config
 
-  ## @param runner.runner_labels act runner labels
+  ## @param runner.runner_labels Gitea Runner labels
   labels: ubuntu-latest:docker://node:24-bookworm,ubuntu-24.04:docker://node:24-bookworm,ubuntu-22.04:docker://node:24-bookworm
