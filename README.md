@@ -1,4 +1,5 @@
 # Gitea for TeaChart
+English | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
 
 Deploy Gitea with Docker Compose using [TeaChart](https://github.com/TeaChart/teachart/blob/main/README.md). The chart includes PostgreSQL and an Act Runner for Gitea Actions by default.
 
