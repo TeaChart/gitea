@@ -1,7 +1,7 @@
 # TeaChart で Gitea をデプロイする
 [English](README.md) | [简体中文](README.zh-CN.md) | 日本語
 
-[TeaChart](https://github.com/TeaChart/teachart/blob/main/README.md) を使って Docker Compose で Gitea をデプロイします。このチャートにはデフォルトで PostgreSQL と Gitea Actions 用の Act Runner が含まれます。
+[TeaChart](https://github.com/TeaChart/teachart/blob/main/README.md) を使って Docker Compose で Gitea をデプロイします。このチャートにはデフォルトで PostgreSQL と Gitea Actions 用の Gitea Runner が含まれます。
 
 | サービス | 役割 |
 | --- | --- |
@@ -145,15 +145,17 @@ teachart uninstall
 | `postgresql.primary.persistence.size` | `10Gi` | ストレージの要求容量（未使用）。 |
 | `postgresql.volumes.data` | `./postgresql/data` | `/var/lib/postgresql` にマウントするホストディレクトリ。 |
 
-### Act Runner
+### Gitea Runner
+
+**チャート 0.0.2 からのアップグレード。** 以前の登録情報を読み込めない、または使用できないことをランナーのログで確認した場合に限り、`./runner/data/.runner` を削除してランナーのコンテナを再起動してください。再登録が完了したら、Gitea の **サイト管理 > Actions > ランナー** で、`runner.name`（デフォルトは `gitea_runner`）と同じ名前のランナーのうち、オフラインになっている古い登録を削除してください。
 
 | キー | デフォルト値 | 説明 |
 | --- | --- | --- |
 | `runner.enabled` | `true` | Actions ランナーを有効にします。 |
 | `runner.name` | `gitea_runner` | 登録後に Gitea に表示される名前。 |
 | `runner.image.registry` | `""` | ランナーのレジストリ。 |
-| `runner.image.repository` | `gitea/act_runner` | ランナーイメージのリポジトリ。 |
-| `runner.image.tag` | `"0.6.1"` | ランナーイメージのタグ。 |
+| `runner.image.repository` | `gitea/runner` | ランナーイメージのリポジトリ。 |
+| `runner.image.tag` | `"6.2.0"` | ランナーイメージのタグ。 |
 | `runner.image.digest` | `""` | イメージを固定するダイジェスト。 |
 | `runner.image.pullPolicy` | `IfNotPresent` | イメージの取得ポリシー（未使用）。 |
 | `runner.image.fullOverride` | `""` | ランナーの完全なイメージ参照。 |

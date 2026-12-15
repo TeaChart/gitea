@@ -1,7 +1,7 @@
 # 使用 TeaChart 部署 Gitea
 [English](README.md) | 简体中文 | [日本語](README.ja.md)
 
-通过 [TeaChart](https://github.com/TeaChart/teachart/blob/main/README.md) 使用 Docker Compose 部署 Gitea。此 chart 默认包含 PostgreSQL 和一个用于 Gitea Actions 的 Act Runner。
+通过 [TeaChart](https://github.com/TeaChart/teachart/blob/main/README.md) 使用 Docker Compose 部署 Gitea。此 chart 默认包含 PostgreSQL 和一个用于 Gitea Actions 的 Gitea Runner。
 
 | 服务 | 作用 |
 | --- | --- |
@@ -145,15 +145,17 @@ TeaChart 默认会移除容器并清理 `.teachart/`，宿主机上的数据和�
 | `postgresql.primary.persistence.size` | `10Gi` | 存储空间请求量（未使用）。 |
 | `postgresql.volumes.data` | `./postgresql/data` | 挂载到 `/var/lib/postgresql` 的宿主机目录。 |
 
-### Act Runner
+### Gitea Runner
+
+**从 chart 0.0.2 升级。** 仅当运行器日志显示无法加载或使用原有注册信息时，才删除 `./runner/data/.runner` 并重启运行器容器。重新注册成功后，在 Gitea 的**站点管理 > Actions > 运行器**中找到名称与 `runner.name`（默认为 `gitea_runner`）一致的运行器，删除已离线的旧记录。
 
 | 键 | 默认值 | 说明 |
 | --- | --- | --- |
 | `runner.enabled` | `true` | 启用 Actions 运行器。 |
 | `runner.name` | `gitea_runner` | 注册后在 Gitea 中显示的名称。 |
 | `runner.image.registry` | `""` | 运行器镜像仓库地址。 |
-| `runner.image.repository` | `gitea/act_runner` | 运行器镜像仓库名称。 |
-| `runner.image.tag` | `"0.6.1"` | 运行器镜像标签。 |
+| `runner.image.repository` | `gitea/runner` | 运行器镜像仓库名称。 |
+| `runner.image.tag` | `"6.2.0"` | 运行器镜像标签。 |
 | `runner.image.digest` | `""` | 用于锁定镜像的摘要。 |
 | `runner.image.pullPolicy` | `IfNotPresent` | 镜像拉取策略（未使用）。 |
 | `runner.image.fullOverride` | `""` | 完整的运行器镜像引用。 |

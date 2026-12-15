@@ -4,10 +4,7 @@ set -euo pipefail
 
 echo '==== BEGIN GITEA RUNNER CONFIGURATION ===='
 
-act_runner generate-config > $CONFIG_FILE
-
-# set the container network
-l=$(grep -n 'network:' $CONFIG_FILE | cut -d ':' -f1)
-sed -i "${l}s/.*/  network: \"{{ .TeaChart.ProjectName }}_gitea\"/" $CONFIG_FILE
+gitea-runner --config "$CONFIG_FILE" config init --force
+gitea-runner --config "$CONFIG_FILE" config set container.network "{{ .TeaChart.ProjectName }}_gitea"
 
 echo '==== END GITEA RUNNER CONFIGURATION ===='

@@ -1,7 +1,7 @@
 # Gitea for TeaChart
 English | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
 
-Deploy Gitea with Docker Compose using [TeaChart](https://github.com/TeaChart/teachart/blob/main/README.md). The chart includes PostgreSQL and an Act Runner for Gitea Actions by default.
+Deploy Gitea with Docker Compose using [TeaChart](https://github.com/TeaChart/teachart/blob/main/README.md). The chart includes PostgreSQL and Gitea Runner for Gitea Actions by default.
 
 | Service | Role |
 | --- | --- |
@@ -145,15 +145,17 @@ Each mapping under `gitea.config` names an INI section. Its entries become `KEY=
 | `postgresql.primary.persistence.size` | `10Gi` | Storage request (unused). |
 | `postgresql.volumes.data` | `./postgresql/data` | Host directory mounted at `/var/lib/postgresql`. |
 
-### Act Runner
+### Gitea Runner
+
+**Upgrading from chart 0.0.2.** Only if the runner logs show that it cannot load or use its previous registration, delete `./runner/data/.runner` and restart the runner container. Once it re-registers, go to **Site Administration > Actions > Runners** in Gitea and remove the old offline entry matching `runner.name` (default `gitea_runner`).
 
 | Key | Default | Description |
 | --- | --- | --- |
 | `runner.enabled` | `true` | Includes the Actions runner. |
 | `runner.name` | `gitea_runner` | Name shown in Gitea after registration. |
 | `runner.image.registry` | `""` | Runner registry. |
-| `runner.image.repository` | `gitea/act_runner` | Runner image repository. |
-| `runner.image.tag` | `"0.6.1"` | Runner image tag. |
+| `runner.image.repository` | `gitea/runner` | Runner image repository. |
+| `runner.image.tag` | `"6.2.0"` | Runner image tag. |
 | `runner.image.digest` | `""` | Digest to pin the image. |
 | `runner.image.pullPolicy` | `IfNotPresent` | Pull policy (unused). |
 | `runner.image.fullOverride` | `""` | Complete runner image reference. |
