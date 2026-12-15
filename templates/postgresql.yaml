@@ -3,6 +3,7 @@ services:
   postgresql:
     image: "{{ include "postgresql.image" . }}"
     restart: always
+    expose: ["{{ .Values.postgresql.ports.postgresql }}"]
     environment:
       - POSTGRES_USER={{ .Values.postgresql.auth.username }}
       - POSTGRES_PASSWORD={{ .Values.postgresql.auth.password }}

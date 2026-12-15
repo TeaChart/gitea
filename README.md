@@ -147,6 +147,8 @@ Each mapping under `gitea.config` names an INI section. Its entries become `KEY=
 
 ### Gitea Runner
 
+After conversion to Helm, the runner uses `runner.kubernetes.labels` (for example, `ubuntu-latest:kubernetes://node:24-bookworm`) to run each job in a separate pod in the release namespace. The chart grants the `runner` service account the [required permissions](https://docs.gitea.com/runner/installation/kubernetes#job-pods). This requires Kubernetes 1.30 or later and no Docker daemon. Docker Compose ignores `x-kubernetes` and continues to use `runner.labels`.
+
 **Upgrading from chart 0.0.2.** Only if the runner logs show that it cannot load or use its previous registration, delete `./runner/data/.runner` and restart the runner container. Once it re-registers, go to **Site Administration > Actions > Runners** in Gitea and remove the old offline entry matching `runner.name` (default `gitea_runner`).
 
 | Key | Default | Description |

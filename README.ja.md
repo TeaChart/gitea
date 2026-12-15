@@ -147,6 +147,8 @@ teachart uninstall
 
 ### Gitea Runner
 
+Helm チャートに変換すると、ランナーは `runner.kubernetes.labels`（例 `ubuntu-latest:kubernetes://node:24-bookworm`）を使い、リリースと同じ名前空間でジョブごとに個別の Pod を作成します。チャートは `runner` サービスアカウントに[必要な権限](https://docs.gitea.com/runner/installation/kubernetes#job-pods)を付与します。Kubernetes 1.30 以降が必要で、Docker デーモンは不要です。Docker Compose は `x-kubernetes` を無視し、引き続き `runner.labels` を使います。
+
 **チャート 0.0.2 からのアップグレード。** 以前の登録情報を読み込めない、または使用できないことをランナーのログで確認した場合に限り、`./runner/data/.runner` を削除してランナーのコンテナを再起動してください。再登録が完了したら、Gitea の **サイト管理 > Actions > ランナー** で、`runner.name`（デフォルトは `gitea_runner`）と同じ名前のランナーのうち、オフラインになっている古い登録を削除してください。
 
 | キー | デフォルト値 | 説明 |

@@ -201,6 +201,15 @@
                 "runner_labels": {
                     "type": "string"
                 },
+                "kubernetes": {
+                    "type": "object",
+                    "properties": {
+                        "labels": {
+                            "type": "string",
+                            "pattern": "^[^,:\\s]+:kubernetes://[^,\\s]+(,[^,:\\s]+:kubernetes://[^,\\s]+)*$"
+                        }
+                    }
+                },
                 "volumes": {
                     "type": "object",
                     "properties": {
