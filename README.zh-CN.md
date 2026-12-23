@@ -40,7 +40,7 @@ postgresql:
 teachart install gitea -f my-values.yaml
 ```
 
-Gitea 就绪后，打开 <http://127.0.0.1:3000>，使用 `gitea_admin` 和新设置的管理员密码登录。如果修改了 `gitea.admin.username`，请使用修改后的用户名。进入**站点管理 > Actions > 运行器**，确认 `gitea_runner` 在线。
+Gitea 就绪后，打开 <http://127.0.0.1:3000>，使用 `gitea_admin` 和新设置的管理员密码登录。如果修改了 `gitea.admin.username`，请使用修改后的用户名。进入**站点管理 > Actions > 运行器**，确认 `gitea_runner` 在线。在线但没有任务的运行器会显示为**空闲**（Idle）。
 
 默认地址只能在宿主机本机使用。如需从其他机器访问，请按[地址和端口](#地址和端口)中的说明设置 `gitea.config.server.ROOT_URL`。
 
@@ -88,7 +88,7 @@ teachart upgrade -f my-values.yaml
 
 **数据库密码。** PostgreSQL 只在首次创建数据库时读取 `postgresql.auth.password`。**只改配置会使 Gitea 连不上数据库**，因此要先在数据库中修改密码。
 
-1. 在 `teachart status` 输出的 `CONTAINER` 列中找到 `postgresql` 容器。名称通常是 `PROJECT-postgresql-1`，其中 `PROJECT` 是项目目录的名称。
+1. 在 `teachart status` 输出的 `CONTAINER` 列中找到 `postgresql` 容器。名称通常是 `PROJECT-postgresql-1`，其中 `PROJECT` 是项目目录的名称，或用 `-p` 指定的名称。
 
    ```sh
    teachart status
@@ -195,7 +195,7 @@ TeaChart 默认会移除容器并清理 `.teachart/`，宿主机上的数据和�
 | `image.tag` | `""` | 留空时使用 [Chart.yaml](Chart.yaml) 中的 `appVersion`，当前为 `28.4.0`。 |
 | `image.digest` | `""` | 追加在 `@` 后的摘要，用于锁定镜像。 |
 | `image.pullPolicy` | `IfNotPresent` | 镜像拉取策略，可选 `IfNotPresent`、`Always` 或 `Never`，分别对应 Compose `pull_policy` 的 `missing`、`always` 和 `never`。 |
-| `image.rootless` | `true` | 在生成的标签后追加 `-rootless`，并采用无根模式的初始化和 SSH 默认设置。 |
+| `image.rootless` | `true` | 在生成的标签后追加 `-rootless`，并采用无根模式的初始化和 SSH 默认设置。在已有安装上切换此项会改变 SSH 主机密钥，客户端需要从 `known_hosts` 中删除旧记录。 |
 | `image.fullOverride` | `""` | 完整镜像引用。请另行设置 `image.rootless` 以匹配此镜像。 |
 
 ### 部署
@@ -295,6 +295,7 @@ gitea:
 | `runner.volumes.data` | `./runner/data` | 挂载到 `/data` 的宿主机目录，用于保存运行器状态。 |
 | `runner.volumes.config` | `./runner/config` | 挂载到 `/config` 的宿主机目录。启动时会重新生成 `/config/config.yaml`。 |
 | `runner.labels` | `ubuntu-latest:docker://node:24-bookworm,ubuntu-24.04:docker://node:24-bookworm,ubuntu-22.04:docker://node:24-bookworm` | 工作流标签与任务镜像的映射，多个映射用逗号分隔。 |
+| `runner.kubernetes.labels` | `ubuntu-latest:kubernetes://node:24-bookworm,ubuntu-24.04:kubernetes://node:24-bookworm,ubuntu-22.04:kubernetes://node:24-bookworm` | 转换为 Helm chart 后使用的标签映射，用来代替 `runner.labels`。 |
 
 ## 已知问题
 

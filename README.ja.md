@@ -40,7 +40,7 @@ postgresql:
 teachart install gitea -f my-values.yaml
 ```
 
-Gitea の起動後、<http://127.0.0.1:3000> を開き、`gitea_admin` と新しい管理者パスワードでログインします。`gitea.admin.username` を変更した場合は、変更後のユーザー名を使用してください。**サイト管理 > Actions > ランナー** で `gitea_runner` がオンラインであることを確認します。
+Gitea の起動後、<http://127.0.0.1:3000> を開き、`gitea_admin` と新しい管理者パスワードでログインします。`gitea.admin.username` を変更した場合は、変更後のユーザー名を使用してください。**サイト管理 > Actions > ランナー** で `gitea_runner` がオンラインであることを確認します。オンラインでもジョブがないランナーは **アイドル**（Idle）と表示されます。
 
 デフォルトのアドレスはホスト自身からしか使えません。他のマシンからアクセスする場合は、[アドレスとポート](#アドレスとポート)に従って `gitea.config.server.ROOT_URL` を設定してください。
 
@@ -88,7 +88,7 @@ teachart upgrade -f my-values.yaml
 
 **データベースのパスワード。** PostgreSQL が `postgresql.auth.password` を読み込むのは、データベースを最初に作成するときだけです。**設定ファイルだけを変更すると、Gitea がデータベースに接続できなくなります。** 先にデータベース側のパスワードを変更してください。
 
-1. `teachart status` の `CONTAINER` 列で `postgresql` のコンテナ名を確認します。通常は `PROJECT-postgresql-1` で、`PROJECT` はプロジェクトディレクトリの名前です。
+1. `teachart status` の `CONTAINER` 列で `postgresql` のコンテナ名を確認します。通常は `PROJECT-postgresql-1` で、`PROJECT` はプロジェクトディレクトリの名前、または `-p` で指定した名前です。
 
    ```sh
    teachart status
@@ -195,7 +195,7 @@ teachart uninstall
 | `image.tag` | `""` | 空の場合は [Chart.yaml](Chart.yaml) の `appVersion` を使用します。現在は `28.4.0` です。 |
 | `image.digest` | `""` | イメージを固定するために `@` の後に付加するダイジェスト。 |
 | `image.pullPolicy` | `IfNotPresent` | イメージの取得ポリシー。`IfNotPresent`、`Always`、`Never` を指定でき、それぞれ Compose の `pull_policy` の `missing`、`always`、`never` になります。 |
-| `image.rootless` | `true` | 生成するタグに `-rootless` を付け、ルートレス用の初期設定と SSH のデフォルト値を使用します。 |
+| `image.rootless` | `true` | 生成するタグに `-rootless` を付け、ルートレス用の初期設定と SSH のデフォルト値を使用します。既存の環境で切り替えると SSH ホスト鍵が変わるため、クライアント側で `known_hosts` の古いエントリーを削除する必要があります。 |
 | `image.fullOverride` | `""` | 完全なイメージ参照。イメージに合わせて `image.rootless` も個別に設定してください。 |
 
 ### デプロイ
@@ -295,6 +295,7 @@ Helm チャートに変換すると、ランナーは `runner.kubernetes.labels`
 | `runner.volumes.data` | `./runner/data` | ランナーの状態を保存するために `/data` にマウントするホストディレクトリ。 |
 | `runner.volumes.config` | `./runner/config` | `/config` にマウントするホストディレクトリ。起動時に `/config/config.yaml` が再生成されます。 |
 | `runner.labels` | `ubuntu-latest:docker://node:24-bookworm,ubuntu-24.04:docker://node:24-bookworm,ubuntu-22.04:docker://node:24-bookworm` | ワークフローのラベルとジョブ用イメージの対応をカンマ区切りで指定します。 |
+| `runner.kubernetes.labels` | `ubuntu-latest:kubernetes://node:24-bookworm,ubuntu-24.04:kubernetes://node:24-bookworm,ubuntu-22.04:kubernetes://node:24-bookworm` | Helm チャートへの変換後に、`runner.labels` の代わりに使うラベルの対応。 |
 
 ## 既知の問題
 

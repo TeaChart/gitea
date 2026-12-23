@@ -40,7 +40,7 @@ postgresql:
 teachart install gitea -f my-values.yaml
 ```
 
-Once Gitea is ready, open <http://127.0.0.1:3000> and sign in as `gitea_admin` with your new admin password. If you changed `gitea.admin.username`, use that name instead. Under **Site Administration > Actions > Runners**, check that `gitea_runner` is online.
+Once Gitea is ready, open <http://127.0.0.1:3000> and sign in as `gitea_admin` with your new admin password. If you changed `gitea.admin.username`, use that name instead. Under **Site Administration > Actions > Runners**, check that `gitea_runner` is online. An online runner without a job is shown as **Idle**.
 
 The default addresses only work on the host itself. If other machines need access, set `gitea.config.server.ROOT_URL` as described in [Addresses and ports](#addresses-and-ports).
 
@@ -88,7 +88,7 @@ teachart upgrade -f my-values.yaml
 
 **Database password.** PostgreSQL reads `postgresql.auth.password` only when it creates the database. **Changing only the values breaks Gitea's database connection**, so change the password in the database first.
 
-1. Find the `postgresql` container in the `CONTAINER` column of `teachart status`. Its name is normally `PROJECT-postgresql-1`, where `PROJECT` is the name of the project directory.
+1. Find the `postgresql` container in the `CONTAINER` column of `teachart status`. Its name is normally `PROJECT-postgresql-1`, where `PROJECT` is the name of the project directory, or the name you gave with `-p`.
 
    ```sh
    teachart status
@@ -195,7 +195,7 @@ The tables list the settings in [values.yaml](values.yaml).
 | `image.tag` | `""` | Falls back to `appVersion` in [Chart.yaml](Chart.yaml), currently `28.4.0`. |
 | `image.digest` | `""` | Digest appended after `@` to pin the image. |
 | `image.pullPolicy` | `IfNotPresent` | `IfNotPresent`, `Always` or `Never`. Becomes `missing`, `always` or `never` in Compose's `pull_policy`. |
-| `image.rootless` | `true` | Adds `-rootless` to the generated tag and selects rootless setup and SSH defaults. |
+| `image.rootless` | `true` | Adds `-rootless` to the generated tag and selects rootless setup and SSH defaults. Changing it on an existing installation changes the SSH host key, so clients must remove the old entry from `known_hosts`. |
 | `image.fullOverride` | `""` | Complete image reference. Match `image.rootless` to this image separately. |
 
 ### Deployment
@@ -295,6 +295,7 @@ After conversion to Helm, the runner uses `runner.kubernetes.labels` (for exampl
 | `runner.volumes.data` | `./runner/data` | Host directory for runner state at `/data`. |
 | `runner.volumes.config` | `./runner/config` | Host directory for `/config`. Startup regenerates `/config/config.yaml`. |
 | `runner.labels` | `ubuntu-latest:docker://node:24-bookworm,ubuntu-24.04:docker://node:24-bookworm,ubuntu-22.04:docker://node:24-bookworm` | Comma-separated mappings from workflow labels to job images. |
+| `runner.kubernetes.labels` | `ubuntu-latest:kubernetes://node:24-bookworm,ubuntu-24.04:kubernetes://node:24-bookworm,ubuntu-22.04:kubernetes://node:24-bookworm` | Label mappings used instead of `runner.labels` after conversion to Helm. |
 
 ## Known issues
 
