@@ -18,4 +18,4 @@ Review these warnings:
 {{- range $warnings }}
   - {{ . }}
 {{- end }}
-{{- end }}
+{{- end -}}
