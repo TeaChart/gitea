@@ -132,6 +132,25 @@ expect_port 2222 2222
 expect_server SSH_LISTEN_PORT 2222
 expect_env SSH_LISTEN_PORT gitea 22
 
+# Usage: regenerates_keys ARGS... Tells whether configure_gitea.sh writes the keys for OpenSSH.
+regenerates_keys() {
+  "$TEACHART" template "${BOTH[@]}" "$@" "$CHART_DIR" >"$WORK_DIR/templates" 2>"$WORK_DIR/stderr" ||
+    fail "the templates cannot be rendered"
+  sed -n '/^gitea\/templates\/scripts\/gitea\/configure_gitea\.sh$/,/^gitea\/templates\//{/^gitea admin regenerate keys$/p}' \
+    "$WORK_DIR/templates" >"$WORK_DIR/regenerate"
+  [[ -s $WORK_DIR/regenerate ]]
+}
+
+begin 'authorized_keys is written only for OpenSSH'
+regenerates_keys --set image.rootless=false || fail "missing for the rootful image"
+regenerates_keys --set image.rootless=false,gitea.admin.username= || fail "missing without an admin username"
+if regenerates_keys; then
+  fail "present for the rootless image"
+fi
+if regenerates_keys --set image.rootless=false,gitea.config.server.START_SSH_SERVER=true; then
+  fail "present for the built-in server"
+fi
+
 begin 'published ports set with --set'
 render "${BOTH[@]}" --set gitea.ports.http=8080,gitea.ports.ssh=2200
 expect_port 8080 3000
