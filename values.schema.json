@@ -128,7 +128,14 @@
             "type": "object",
             "properties": {
                 "env": {
-                    "type": "array",
+                    "description": "A list. An empty map or string also means no variables",
+                    "type": [
+                        "array",
+                        "object",
+                        "string"
+                    ],
+                    "maxProperties": 0,
+                    "maxLength": 0,
                     "items": {
                         "type": "string"
                     }
@@ -200,12 +207,7 @@
                     "type": "object",
                     "properties": {
                         "enabled": {
-                            "enum": [
-                                true,
-                                false,
-                                "true",
-                                "false"
-                            ]
+                            "$ref": "#/definitions/scalar"
                         }
                     }
                 },
@@ -327,7 +329,7 @@
                     }
                 },
                 "labels": {
-                    "type": "string"
+                    "$ref": "#/definitions/scalar"
                 },
                 "kubernetes": {
                     "type": "object",
