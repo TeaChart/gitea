@@ -115,6 +115,8 @@ teachart upgrade -f my-values.yaml
 
 如果已经只改了配置，请用 `my-values.yaml` 中现在的密码执行第 1 到第 3 步，Gitea 就能重新连接。
 
+**回滚到更换数据库密码之前的版本。** `teachart rollback` 会恢复配置中的旧密码，但不会恢复 PostgreSQL 中的密码，因此 Gitea 会连不上数据库。回滚前，请先用 `ALTER USER` 将数据库密码改回旧密码，再执行 `teachart rollback --force-recreate`。如果已经回滚，也可以执行 `teachart upgrade -f my-values.yaml --force-recreate`，重新使用新密码。
+
 ### 3. 从整份复制的旧配置中删除 `SSH_PORT: 22`
 
 如果配置文件是从旧 `values.yaml` 整份复制来的，请删除 `gitea.config.server` 下的 `SSH_PORT: 22`，否则 SSH 克隆 URL 仍会显示端口 22。其他旧内容可以保留。

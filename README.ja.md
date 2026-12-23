@@ -115,6 +115,8 @@ teachart upgrade -f my-values.yaml
 
 すでに設定ファイルだけを変更してしまった場合は、現在 `my-values.yaml` にあるパスワードで手順 1 から 3 を実行してください。Gitea が再び接続できるようになります。
 
+**データベースのパスワード変更前へのロールバック。** `teachart rollback` で古いパスワードに戻るのは設定だけで、PostgreSQL 側のパスワードは戻りません。そのため、Gitea がデータベースに接続できなくなります。ロールバックする前に、`ALTER USER` でデータベースのパスワードを古いものに戻してから、`teachart rollback --force-recreate` を実行してください。すでにロールバックした場合は、`teachart upgrade -f my-values.yaml --force-recreate` で新しいパスワードに戻すこともできます。
+
 ### 3. 旧 `values.yaml` を丸ごとコピーした場合は `SSH_PORT: 22` を削除する
 
 設定ファイルが旧 `values.yaml` の完全なコピーである場合は、`gitea.config.server` の `SSH_PORT: 22` を削除してください。残しておくと、SSH クローン URL のポートが 22 のままになります。その他の古い行は残しておいてもかまいません。

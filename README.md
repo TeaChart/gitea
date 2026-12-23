@@ -115,6 +115,8 @@ teachart upgrade -f my-values.yaml
 
 If you already changed only the values, run steps 1 to 3 with the password now in `my-values.yaml`. Gitea can then connect again.
 
+**Rolling back past a database password change.** `teachart rollback` restores the old password in the configuration but not in PostgreSQL, so Gitea can no longer connect. Before rolling back, set the old password in the database again with `ALTER USER`, then run `teachart rollback --force-recreate`. If you have already rolled back, you can instead return to the new password with `teachart upgrade -f my-values.yaml --force-recreate`.
+
 ### 3. Remove `SSH_PORT: 22` from a full copy of the old values
 
 If your file is a full copy of the old `values.yaml`, delete `SSH_PORT: 22` under `gitea.config.server`. Otherwise SSH clone URLs still show port 22. The other old lines can stay.
