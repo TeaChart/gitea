@@ -249,6 +249,15 @@ render -f "$WORK_DIR/numeric.yaml"
 expect 'same database password in Gitea and PostgreSQL' true \
   '.services.postgresql.environment.POSTGRES_PASSWORD as $p | .configs.database.content | split("\n") | index("PASSWD=" + $p) != null'
 
+begin 'gitea.metrics.enabled as a boolean or a quoted boolean'
+for value in true false; do
+  for flag in --set --set-string; do
+    render "${BOTH[@]}" "$flag" "gitea.metrics.enabled=$value"
+    expect "[metrics] ENABLED from $flag" "ENABLED=$value" '.configs.metrics.content'
+  done
+done
+rejected '/gitea/metrics/enabled' "${BOTH[@]}" --set-string gitea.metrics.enabled=maybe
+
 begin 'values.yaml and values.schema.json have the same keys'
 # Lets the CLI parse values.yaml, so that no YAML tool is needed.
 mkdir -p "$WORK_DIR/keys/templates"
