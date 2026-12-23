@@ -138,7 +138,7 @@ teachart upgrade -f my-values.yaml --reset-values --force-recreate
 
 **Stricter types.** [values.schema.json](values.schema.json) now matches `values.yaml`. The following were accepted before and are now rejected. Unquoted numeric passwords are still accepted.
 
-- `"true"` or `"false"` in quotes for `postgresql.enabled`, `signing.enabled` and `gitea.metrics.enabled`. For the first two, `"false"` used to count as true. Remove the quotes.
+- `"true"` or `"false"` in quotes for `postgresql.enabled` and `signing.enabled`. `"false"` used to count as true. Remove the quotes.
 - A protocol suffix in `service.ssh.port`, such as `"22/tcp"`. Write only the number.
 - `pullPolicy` values other than `IfNotPresent`, `Always` and `Never`. They used to be ignored.
 - Wrong types in other settings that used to be ignored: `deployment.terminationGracePeriodSeconds` must be a whole number without a unit, `deployment.labels` a mapping, `global.hostAliases` a list of entries with `ip` and `hostnames`, and `gitea.ssh.logLevel` a string.

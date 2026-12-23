@@ -138,7 +138,7 @@ teachart upgrade -f my-values.yaml --reset-values --force-recreate
 
 **更严格的类型检查。** [values.schema.json](values.schema.json) 现已与 `values.yaml` 一致。以下写法以前可以通过检查，现在会被拒绝。不加引号的纯数字密码仍可使用。
 
-- 在 `postgresql.enabled`、`signing.enabled` 和 `gitea.metrics.enabled` 中写带引号的 `"true"` 或 `"false"`。对前两项来说，`"false"` 以前会被当成真。请去掉引号。
+- 在 `postgresql.enabled` 和 `signing.enabled` 中写带引号的 `"true"` 或 `"false"`。以前 `"false"` 会被当成真。请去掉引号。
 - 在 `service.ssh.port` 中带上协议后缀，例如 `"22/tcp"`。请只写数字。
 - `pullPolicy` 不是 `IfNotPresent`、`Always` 或 `Never`。以前这些值会被忽略。
 - 其他以前会被忽略的配置项写错了类型：`deployment.terminationGracePeriodSeconds` 必须是不带单位的整数，`deployment.labels` 必须是映射，`global.hostAliases` 必须是列表且每项包含 `ip` 和 `hostnames`，`gitea.ssh.logLevel` 必须是字符串。
