@@ -2,10 +2,13 @@
 services:
   runner:
     image: "{{ include "runner.image" . }}"
+    {{- with include "gitea.pull_policy" .Values.runner.image }}
+    pull_policy: {{ . }}
+    {{- end }}
     restart: always
     environment:
       CONFIG_FILE: /config/config.yaml
-      GITEA_INSTANCE_URL: http://gitea:3000
+      GITEA_INSTANCE_URL: http://gitea:{{ include "gitea.http_port" . }}
       GITEA_RUNNER_NAME: {{ .Values.runner.name }}
       GITEA_RUNNER_REGISTRATION_TOKEN_FILE: /token
       GITEA_RUNNER_LABELS: {{ .Values.runner.labels }}

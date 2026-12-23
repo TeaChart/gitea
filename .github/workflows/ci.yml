@@ -1,0 +1,107 @@
+name: ci
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: chart
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: TeaChart/teachart
+          ref: main
+          path: teachart
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.27.x'
+          check-latest: true
+          cache-dependency-path: teachart/go.sum
+      - name: Build teachart
+        working-directory: teachart
+        run: |
+          go build -o "$RUNNER_TEMP/bin/teachart" .
+          echo "TEACHART=$RUNNER_TEMP/bin/teachart" >> "$GITHUB_ENV"
+      - name: Lint chart
+        shell: bash
+        run: |
+          admin_password="Ci9$(openssl rand -hex 16)"
+          db_password="Ci9$(openssl rand -hex 16)"
+          echo "::add-mask::$admin_password"
+          echo "::add-mask::$db_password"
+          values="$RUNNER_TEMP/lint-values.yaml"
+          install -m 600 /dev/null "$values"
+          cat > "$values" <<EOF
+          gitea:
+            admin:
+              password: "$admin_password"
+          postgresql:
+            auth:
+              password: "$db_password"
+          EOF
+          "$TEACHART" lint --quiet -f "$values" chart
+      - name: Check rendered output
+        run: bash chart/tests/render.sh
+
+  install:
+    name: install (${{ matrix.case }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        case:
+          - rootless
+          - rootful
+          - custom-ports
+          - switch-to-rootful
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: chart
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: TeaChart/teachart
+          ref: main
+          path: teachart
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.27.x'
+          check-latest: true
+          cache-dependency-path: teachart/go.sum
+      - name: Build teachart
+        working-directory: teachart
+        run: |
+          go build -o "$RUNNER_TEMP/bin/teachart" .
+          echo "TEACHART=$RUNNER_TEMP/bin/teachart" >> "$GITHUB_ENV"
+      - name: Install and clone
+        timeout-minutes: 20
+        env:
+          DIAGNOSTICS_FILE: ${{ runner.temp }}/diagnostics.log
+          TEST_CASE: ${{ matrix.case }}
+        run: bash chart/tests/install.sh "$TEST_CASE"
+      - name: Show container status and logs
+        if: failure()
+        env:
+          DIAGNOSTICS_FILE: ${{ runner.temp }}/diagnostics.log
+        run: |
+          if [ -s "$DIAGNOSTICS_FILE" ]; then
+            cat "$DIAGNOSTICS_FILE"
+          else
+            echo 'No diagnostics were collected.'
+            docker ps -a --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}'
+          fi

@@ -1,6 +1,10 @@
+{{- include "gitea.require_passwords" . -}}
 services:
   gitea-init:
     image: "{{ include "gitea.image" . }}"
+    {{- with include "gitea.pull_policy" .Values.image }}
+    pull_policy: {{ . }}
+    {{- end }}
     restart: on-failure
     {{- if .Values.image.rootless }}
     user: root
@@ -27,6 +31,10 @@ services:
       {{- end }}
     networks:
       - gitea
+    {{- with include "gitea.extra_hosts" . | trim }}
+    extra_hosts:
+      {{- . | nindent 6 }}
+    {{- end }}
     volumes:
       - {{ .Values.gitea.volumes.data }}:/data
       - /etc/timezone:/etc/timezone:ro
@@ -40,6 +48,9 @@ services:
   
   gitea-config:
     image: "{{ include "gitea.image" . }}"
+    {{- with include "gitea.pull_policy" .Values.image }}
+    pull_policy: {{ . }}
+    {{- end }}
     restart: on-failure
     {{- if not .Values.image.rootless }}
     user: "1000"
@@ -66,6 +77,10 @@ services:
       {{- end }}
     networks:
       - gitea
+    {{- with include "gitea.extra_hosts" . | trim }}
+    extra_hosts:
+      {{- . | nindent 6 }}
+    {{- end }}
     volumes:
       - {{ .Values.gitea.volumes.data }}:/data
       - /etc/timezone:/etc/timezone:ro
@@ -74,16 +89,30 @@ services:
       - configure_gitea.sh
     entrypoint: /bin/sh -c "/run/secrets/configure_gitea.sh"
     depends_on:
-      - gitea-init
+      gitea-init:
+        condition: service_completed_successfully
 
   gitea:
     image: "{{ include "gitea.image" . }}"
+    {{- with include "gitea.pull_policy" .Values.image }}
+    pull_policy: {{ . }}
+    {{- end }}
     restart: always
+    {{- if hasKey .Values.deployment "terminationGracePeriodSeconds" }}
+    stop_grace_period: {{ .Values.deployment.terminationGracePeriodSeconds | int64 }}s
+    {{- end }}
+    {{- with include "gitea.service_labels" . | trim }}
+    labels:
+      {{- . | nindent 6 }}
+    {{- end }}
     environment:
       - GITEA_APP_INI=/data/gitea/conf/app.ini
       - GITEA_CUSTOM=/data/gitea
       - GITEA_WORK_DIR=/data
       - GITEA_TEMP=/tmp/gitea
+      {{- if .Values.signing.enabled }}
+      - GNUPGHOME={{ .Values.signing.gpgHome }}
+      {{- end }}
       - GITEA__SECURITY__INSTALL_LOCK=true
       - GITEA_ADMIN_USERNAME={{ .Values.gitea.admin.username }}
       - GITEA_ADMIN_PASSWORD={{ .Values.gitea.admin.password }}
@@ -92,21 +121,30 @@ services:
       {{- else }}
       - USER_UID=1000
       - USER_GID=1000
+      - SSH_LISTEN_PORT={{ include "gitea.openssh_port" . }}
+      - SSH_LOG_LEVEL={{ .Values.gitea.ssh.logLevel }}
       {{- end }}
     networks:
       - gitea
+    {{- with include "gitea.extra_hosts" . | trim }}
+    extra_hosts:
+      {{- . | nindent 6 }}
+    {{- end }}
     ports:
-      - "{{ .Values.gitea.ports.http }}:{{ .Values.service.http.port }}"
-      - "{{ .Values.gitea.ports.ssh }}:{{ .Values.service.ssh.port }}"
+      - "{{ .Values.gitea.ports.http }}:{{ include "gitea.http_port" . }}"
+      - "{{ .Values.gitea.ports.ssh }}:{{ include "gitea.ssh_port" . }}"
     volumes:
       - {{ .Values.gitea.volumes.data }}:/data
       - /etc/timezone:/etc/timezone:ro
       - /etc/localtime:/etc/localtime:ro
     depends_on:
-      - gitea-init
-      - gitea-config
+      gitea-init:
+        condition: service_completed_successfully
+      gitea-config:
+        condition: service_started
       {{- if .Values.postgresql.enabled }}
-      - postgresql
+      postgresql:
+        condition: service_started
       {{- end }}
 
 secrets:

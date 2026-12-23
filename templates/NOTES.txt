@@ -1,3 +1,5 @@
+{{- include "gitea.inline_configuration.init" . -}}
+{{- include "gitea.inline_configuration.defaults" . -}}
 {{- $warnings := list -}}
 {{- $cache := get .Values.gitea.config "cache" | default dict -}}
 {{- $queue := get .Values.gitea.config "queue" | default dict -}}
@@ -16,4 +18,4 @@ Review these warnings:
 {{- range $warnings }}
   - {{ . }}
 {{- end }}
-{{- end }}
+{{- end -}}

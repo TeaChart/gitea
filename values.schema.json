@@ -1,58 +1,230 @@
 {
     "$schema": "http://json-schema.org/draft-07/schema#",
+    "definitions": {
+        "scalar": {
+            "type": [
+                "string",
+                "number",
+                "boolean"
+            ]
+        },
+        "port": {
+            "type": [
+                "integer",
+                "string"
+            ],
+            "minimum": 1,
+            "maximum": 65535,
+            "pattern": "^[0-9]+$"
+        },
+        "optionalPort": {
+            "type": [
+                "integer",
+                "string"
+            ],
+            "minimum": 1,
+            "maximum": 65535,
+            "pattern": "^[0-9]*$"
+        },
+        "publishedPort": {
+            "description": "A port, optionally with the host address to bind, such as 127.0.0.1:3000",
+            "type": [
+                "integer",
+                "string"
+            ],
+            "minimum": 1,
+            "maximum": 65535,
+            "pattern": "^(\\S+:)?[0-9]+$"
+        },
+        "pullPolicy": {
+            "type": "string",
+            "enum": [
+                "",
+                "IfNotPresent",
+                "Always",
+                "Never"
+            ]
+        }
+    },
     "type": "object",
     "properties": {
-        "gitea": {
+        "global": {
             "type": "object",
             "properties": {
-                "image": {
+                "imageRegistry": {
+                    "type": "string"
+                },
+                "hostAliases": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "required": [
+                            "ip",
+                            "hostnames"
+                        ],
+                        "properties": {
+                            "ip": {
+                                "type": "string"
+                            },
+                            "hostnames": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "service": {
+            "type": "object",
+            "properties": {
+                "http": {
                     "type": "object",
                     "properties": {
-                        "repository": {
-                            "type": "string"
-                        },
-                        "tag": {
-                            "type": "string"
-                        },
-                        "rootless": {
-                            "type": "string"
+                        "port": {
+                            "$ref": "#/definitions/port"
                         }
                     }
                 },
-                "container_name": {
+                "ssh": {
+                    "type": "object",
+                    "properties": {
+                        "port": {
+                            "$ref": "#/definitions/optionalPort"
+                        }
+                    }
+                }
+            }
+        },
+        "image": {
+            "type": "object",
+            "properties": {
+                "registry": {
                     "type": "string"
                 },
-                "restart": {
+                "repository": {
                     "type": "string"
                 },
-                "admin_username": {
+                "tag": {
                     "type": "string"
                 },
-                "admin_password": {
+                "digest": {
                     "type": "string"
+                },
+                "pullPolicy": {
+                    "$ref": "#/definitions/pullPolicy"
+                },
+                "fullOverride": {
+                    "type": "string"
+                },
+                "rootless": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "deployment": {
+            "type": "object",
+            "properties": {
+                "env": {
+                    "description": "A list. An empty map or string also means no variables",
+                    "type": [
+                        "array",
+                        "object",
+                        "string"
+                    ],
+                    "maxProperties": 0,
+                    "maxLength": 0,
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "terminationGracePeriodSeconds": {
+                    "type": [
+                        "integer",
+                        "string"
+                    ],
+                    "minimum": 0,
+                    "pattern": "^[0-9]+$"
+                },
+                "labels": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "$ref": "#/definitions/scalar"
+                    }
+                }
+            }
+        },
+        "signing": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "gpgHome": {
+                    "type": "string"
+                }
+            }
+        },
+        "gitea": {
+            "type": "object",
+            "properties": {
+                "volumes": {
+                    "type": "object",
+                    "properties": {
+                        "data": {
+                            "type": "string"
+                        }
+                    }
                 },
                 "ports": {
                     "type": "object",
                     "properties": {
                         "http": {
-                            "type": "integer"
+                            "$ref": "#/definitions/publishedPort"
                         },
                         "ssh": {
-                            "type": "integer"
+                            "$ref": "#/definitions/publishedPort"
                         }
                     }
                 },
-                "volumes": {
+                "admin": {
                     "type": "object",
                     "properties": {
-                        "data": {
+                        "username": {
+                            "$ref": "#/definitions/scalar"
+                        },
+                        "password": {
+                            "$ref": "#/definitions/scalar"
+                        },
+                        "email": {
+                            "$ref": "#/definitions/scalar"
+                        }
+                    }
+                },
+                "metrics": {
+                    "type": "object",
+                    "properties": {
+                        "enabled": {
+                            "$ref": "#/definitions/scalar"
+                        }
+                    }
+                },
+                "config": {
+                    "type": "object"
+                },
+                "ssh": {
+                    "type": "object",
+                    "properties": {
+                        "logLevel": {
                             "type": "string"
                         }
                     }
                 }
             }
         },
-        "mysql": {
+        "postgresql": {
             "type": "object",
             "properties": {
                 "enabled": {
@@ -61,106 +233,47 @@
                 "image": {
                     "type": "object",
                     "properties": {
+                        "registry": {
+                            "type": "string"
+                        },
                         "repository": {
                             "type": "string"
                         },
                         "tag": {
                             "type": "string"
-                        }
-                    }
-                },
-                "container_name": {
-                    "type": "string"
-                },
-                "restart": {
-                    "type": "string"
-                },
-                "root_password": {
-                    "type": "string"
-                },
-                "username": {
-                    "type": "string"
-                },
-                "password": {
-                    "type": "string"
-                },
-                "database": {
-                    "type": "string"
-                },
-                "volumes": {
-                    "type": "object",
-                    "properties": {
-                        "data": {
-                            "type": "string"
-                        }
-                    }
-                }
-            }
-        },
-        "postgres": {
-            "type": "object",
-            "properties": {
-                "enabled": {
-                    "type": "boolean"
-                },
-                "image": {
-                    "type": "object",
-                    "properties": {
-                        "repository": {
+                        },
+                        "digest": {
                             "type": "string"
                         },
-                        "tag": {
-                            "type": "string"
-                        }
-                    }
-                },
-                "container_name": {
-                    "type": "string"
-                },
-                "restart": {
-                    "type": "string"
-                },
-                "username": {
-                    "type": "string"
-                },
-                "password": {
-                    "type": "string"
-                },
-                "database": {
-                    "type": "string"
-                },
-                "volumes": {
-                    "type": "object",
-                    "properties": {
-                        "data": {
-                            "type": "string"
-                        }
-                    }
-                }
-            }
-        },
-        "redis": {
-            "type": "object",
-            "properties": {
-                "enabled": {
-                    "type": "boolean"
-                },
-                "image": {
-                    "type": "object",
-                    "properties": {
-                        "repository": {
-                            "type": "string"
+                        "pullPolicy": {
+                            "$ref": "#/definitions/pullPolicy"
                         },
-                        "tag": {
+                        "fullOverride": {
                             "type": "string"
                         }
                     }
                 },
-                "container_name": {
-                    "type": "string"
+                "auth": {
+                    "type": "object",
+                    "properties": {
+                        "password": {
+                            "$ref": "#/definitions/scalar"
+                        },
+                        "database": {
+                            "$ref": "#/definitions/scalar"
+                        },
+                        "username": {
+                            "$ref": "#/definitions/scalar"
+                        }
+                    }
                 },
-                "restart": {
-                    "type": "string"
+                "ports": {
+                    "type": "object",
+                    "properties": {
+                        "postgresql": {
+                            "$ref": "#/definitions/port"
+                        }
+                    }
                 },
                 "volumes": {
                     "type": "object",
@@ -174,41 +287,33 @@
         },
         "runner": {
             "type": "object",
-            "required": ["kubernetes"],
             "properties": {
                 "enabled": {
                     "type": "boolean"
                 },
+                "name": {
+                    "$ref": "#/definitions/scalar"
+                },
                 "image": {
                     "type": "object",
                     "properties": {
+                        "registry": {
+                            "type": "string"
+                        },
                         "repository": {
                             "type": "string"
                         },
                         "tag": {
                             "type": "string"
-                        }
-                    }
-                },
-                "container_name": {
-                    "type": "string"
-                },
-                "restart": {
-                    "type": "string"
-                },
-                "runner_name": {
-                    "type": "string"
-                },
-                "runner_labels": {
-                    "type": "string"
-                },
-                "kubernetes": {
-                    "type": "object",
-                    "required": ["labels"],
-                    "properties": {
-                        "labels": {
-                            "type": "string",
-                            "pattern": "^[^,:\\s]+:kubernetes://[^,\\s]+(,[^,:\\s]+:kubernetes://[^,\\s]+)*$"
+                        },
+                        "digest": {
+                            "type": "string"
+                        },
+                        "pullPolicy": {
+                            "$ref": "#/definitions/pullPolicy"
+                        },
+                        "fullOverride": {
+                            "type": "string"
                         }
                     }
                 },
@@ -217,10 +322,31 @@
                     "properties": {
                         "data": {
                             "type": "string"
+                        },
+                        "config": {
+                            "type": "string"
                         }
                     }
+                },
+                "labels": {
+                    "$ref": "#/definitions/scalar"
+                },
+                "kubernetes": {
+                    "type": "object",
+                    "properties": {
+                        "labels": {
+                            "type": "string",
+                            "pattern": "^[^,:\\s]+:kubernetes://[^,\\s]+(,[^,:\\s]+:kubernetes://[^,\\s]+)*$"
+                        }
+                    },
+                    "required": [
+                        "labels"
+                    ]
                 }
-            }
+            },
+            "required": [
+                "kubernetes"
+            ]
         }
     }
 }
