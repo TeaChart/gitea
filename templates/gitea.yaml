@@ -141,7 +141,7 @@ services:
       gitea-init:
         condition: service_completed_successfully
       gitea-config:
-        condition: service_completed_successfully
+        condition: service_started
       {{- if .Values.postgresql.enabled }}
       postgresql:
         condition: service_started

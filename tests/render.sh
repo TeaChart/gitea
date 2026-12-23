@@ -106,11 +106,11 @@ render -f "$WORK_DIR/admin.yaml" --set postgresql.enabled=false
 expect 'postgresql service' false '.services | has("postgresql")'
 expect 'dependencies of gitea' 'gitea-config gitea-init' '.services.gitea.depends_on | keys | join(" ")'
 
-begin 'Gitea waits for the setup services to finish'
+begin 'Gitea waits for gitea-init to finish'
 render "${BOTH[@]}"
 expect 'gitea-config on gitea-init' service_completed_successfully '.services["gitea-config"].depends_on["gitea-init"].condition'
 expect 'gitea on gitea-init' service_completed_successfully '.services.gitea.depends_on["gitea-init"].condition'
-expect 'gitea on gitea-config' service_completed_successfully '.services.gitea.depends_on["gitea-config"].condition'
+expect 'gitea on gitea-config' service_started '.services.gitea.depends_on["gitea-config"].condition'
 expect 'gitea on postgresql' service_started '.services.gitea.depends_on.postgresql.condition'
 
 begin 'SSH mapping, rootless'
@@ -163,6 +163,13 @@ for quote in '' '"'; do
   without_temp_dir | cmp -s - "$WORK_DIR/from-set.json" ||
     fail "ports from a file (quote: '$quote') differ from --set"
 done
+
+begin 'PostgreSQL port'
+render "${BOTH[@]}" --set postgresql.ports.postgresql=5433
+expect_env PGPORT postgresql 5433
+expect 'exposed port of postgresql' 5433 '.services.postgresql.expose | map(tostring) | join(" ")'
+expect 'database address' postgresql:5433 \
+  '.configs.database.content | split("\n")[] | select(startswith("HOST=")) | ltrimstr("HOST=")'
 
 begin 'only ROOT_URL'
 render "${BOTH[@]}" --set gitea.config.server.ROOT_URL=http://git.example.com:8080/
