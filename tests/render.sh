@@ -104,6 +104,14 @@ rejected 'gitea\.admin\.password, postgresql\.auth\.password'
 begin 'external database needs only the admin password'
 render -f "$WORK_DIR/admin.yaml" --set postgresql.enabled=false
 expect 'postgresql service' false '.services | has("postgresql")'
+expect 'dependencies of gitea' 'gitea-config gitea-init' '.services.gitea.depends_on | keys | join(" ")'
+
+begin 'Gitea waits for the setup services to finish'
+render "${BOTH[@]}"
+expect 'gitea-config on gitea-init' service_completed_successfully '.services["gitea-config"].depends_on["gitea-init"].condition'
+expect 'gitea on gitea-init' service_completed_successfully '.services.gitea.depends_on["gitea-init"].condition'
+expect 'gitea on gitea-config' service_completed_successfully '.services.gitea.depends_on["gitea-config"].condition'
+expect 'gitea on postgresql' service_started '.services.gitea.depends_on.postgresql.condition'
 
 begin 'SSH mapping, rootless'
 render "${BOTH[@]}"

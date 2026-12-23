@@ -89,7 +89,8 @@ services:
       - configure_gitea.sh
     entrypoint: /bin/sh -c "/run/secrets/configure_gitea.sh"
     depends_on:
-      - gitea-init
+      gitea-init:
+        condition: service_completed_successfully
 
   gitea:
     image: "{{ include "gitea.image" . }}"
@@ -137,10 +138,13 @@ services:
       - /etc/timezone:/etc/timezone:ro
       - /etc/localtime:/etc/localtime:ro
     depends_on:
-      - gitea-init
-      - gitea-config
+      gitea-init:
+        condition: service_completed_successfully
+      gitea-config:
+        condition: service_completed_successfully
       {{- if .Values.postgresql.enabled }}
-      - postgresql
+      postgresql:
+        condition: service_started
       {{- end }}
 
 secrets:
