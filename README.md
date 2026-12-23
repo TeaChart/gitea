@@ -25,7 +25,7 @@ Work in a dedicated project directory. Register the chart repository once.
 teachart repo add gitea https://github.com/TeaChart/gitea
 ```
 
-**Both default passwords are public. You must override `gitea.admin.password` and `postgresql.auth.password` before installing.** Save the following as `my-values.yaml` and replace both placeholders with different long, randomly generated passwords. Use letters and digits for the admin password because the runner script embeds it directly in a URL. Keep this file and the generated `.teachart/` directory private.
+**`gitea.admin.password` and `postgresql.auth.password` have no defaults, so you must set both.** If one is missing, `teachart install`, `upgrade`, `lint` and `convert` stop with a message naming it. With `postgresql.enabled: false`, only the admin password is required. Save the following as `my-values.yaml` and replace both placeholders with different long, randomly generated passwords. Use only letters and digits, because the runner script embeds the admin password directly in a URL. Keep this file and the generated `.teachart/` directory private.
 
 ```yaml
 gitea:
@@ -40,7 +40,116 @@ postgresql:
 teachart install gitea -f my-values.yaml
 ```
 
-Once Gitea is ready, open <http://localhost:3000> and sign in as `gitea_admin` with your new admin password. If you changed `gitea.admin.username`, use that name instead. Under **Site Administration > Actions > Runners**, check that `gitea_runner` is online.
+Once Gitea is ready, open <http://127.0.0.1:3000> and sign in as `gitea_admin` with your new admin password. If you changed `gitea.admin.username`, use that name instead. Under **Site Administration > Actions > Runners**, check that `gitea_runner` is online.
+
+The default addresses only work on the host itself. If other machines need access, set `gitea.config.server.ROOT_URL` as described in [Addresses and ports](#addresses-and-ports).
+
+To update an existing installation, read [Upgrading to 0.1.0](#upgrading-to-010) first.
+
+## Upgrading to 0.1.0
+
+Run every command from the project directory you installed from. If you installed with `-p`, `--project-directory` or `--temp-dir-name`, pass the same flags again.
+
+### 1. Keep the current passwords and upgrade
+
+Earlier versions had public default passwords, and 0.1.0 has none. `teachart upgrade` reuses the values you supplied before, but not the old chart defaults. If you relied on a default password, write the old value into `my-values.yaml` before upgrading. Keep any settings already in the file, and keep any password you had set yourself.
+
+```yaml
+gitea:
+  admin:
+    password: "r8sA8CPHD9!bt6d"
+postgresql:
+  auth:
+    password: "gitea"
+```
+
+Fetch the new chart, then upgrade.
+
+```sh
+teachart repo update gitea
+teachart upgrade -f my-values.yaml
+```
+
+- `upgrade` takes no chart name. It uses the chart recorded at installation. Skip `repo update` if you installed from a local chart directory, and update that directory instead.
+- If you installed with `--commit`, add `--version latest` to leave that commit.
+- If `upgrade` reports that there is no install record, the installation predates install records. Run `teachart install gitea -f my-values.yaml` in the same directory instead.
+- If a password is missing, the upgrade stops before it touches any container. The running containers and your data stay as they are.
+
+**These two old passwords are public.** If you used either one, change it next.
+
+### 2. Change the passwords
+
+**Admin password.** Set a new `gitea.admin.password` in `my-values.yaml` and upgrade. Setup applies it to the existing account.
+
+```sh
+teachart upgrade -f my-values.yaml
+```
+
+**Database password.** PostgreSQL reads `postgresql.auth.password` only when it creates the database. **Changing only the values breaks Gitea's database connection**, so change the password in the database first.
+
+1. Find the `postgresql` container in the `CONTAINER` column of `teachart status`. Its name is normally `PROJECT-postgresql-1`, where `PROJECT` is the name of the project directory.
+
+   ```sh
+   teachart status
+   ```
+
+2. Open a database session in that container. `-n` stops `psql` from saving a command history. If you changed `postgresql.auth.username` or `postgresql.auth.database`, use your own names here and in the next step.
+
+   ```sh
+   docker exec -it PROJECT-postgresql-1 psql -n -U gitea -d gitea
+   ```
+
+3. At the `psql` prompt, set the new password and leave. Typing it here keeps it out of your shell history. `ALTER ROLE` confirms the change.
+
+   ```sql
+   ALTER USER gitea WITH PASSWORD 'REPLACE_WITH_NEW_DATABASE_PASSWORD';
+   \q
+   ```
+
+4. Set the same password as `postgresql.auth.password` in `my-values.yaml` and upgrade right away. `--force-recreate` is needed here because Gitea otherwise keeps running with the old password.
+
+   ```sh
+   teachart upgrade -f my-values.yaml --force-recreate
+   ```
+
+If you already changed only the values, run steps 1 to 3 with the password now in `my-values.yaml`. Gitea can then connect again.
+
+### 3. Remove `SSH_PORT: 22` from a full copy of the old values
+
+If your file is a full copy of the old `values.yaml`, delete `SSH_PORT: 22` under `gitea.config.server`. Otherwise SSH clone URLs still show port 22. The other old lines can stay.
+
+Deleting the line is not enough after an earlier install or upgrade, because `upgrade` also reuses the recorded values. Add `--reset-values` once to discard them. Only the values you pass in this command then apply, so make sure the file contains all your settings, including any you previously passed with `--set`.
+
+```sh
+teachart upgrade -f my-values.yaml --reset-values --force-recreate
+```
+
+### 4. Check the other changes
+
+**Removed options.** Files that still contain these keys are accepted, but the keys are ignored.
+
+- `global.imagePullSecrets` and `global.storageClass`
+- `deployment.annotations`
+- `gitea.metrics.serviceMonitor`
+- `gitea.ssh.image.repository`, `gitea.ssh.image.tag` and `gitea.ssh.image.rootless`
+- `postgresql.primary.persistence.size`
+- `signing.privateKey` and `signing.existingSecret`
+
+**Stricter types.** [values.schema.json](values.schema.json) now matches `values.yaml`, and the following are rejected. Numeric passwords and quoted port numbers are still accepted.
+
+- Booleans written as strings, such as `image.rootless: "false"`. This used to count as true. Write `false` without quotes.
+- Ports that are not numbers.
+- `pullPolicy` values other than `IfNotPresent`, `Always` and `Never`.
+- The wrong kind of container, such as a list where a mapping is expected.
+
+**Behaviour changes.**
+
+- Web and clone addresses now follow `gitea.ports.http` and `gitea.ports.ssh`. Values you set for `ROOT_URL`, `DOMAIN`, `SSH_DOMAIN` or `SSH_PORT` still take precedence. The old workaround of setting both `service.ssh.port` and `SSH_PORT` to `2222` keeps working.
+- If you set only `ROOT_URL`, `DOMAIN` is now its hostname. `SSH_DOMAIN` no longer inherits a port from `DOMAIN`.
+- `service.ssh.port` now sets the listener as well as the port mapping.
+- Stopping Gitea now allows 60 seconds for a clean shutdown (`deployment.terminationGracePeriodSeconds`). Compose's default of 10 seconds applied before.
+- These settings had no effect before and now apply, so check any values you already have: the three `pullPolicy` keys, `deployment.labels`, `global.hostAliases` and `gitea.ssh.logLevel`.
+- `signing.enabled` now also sets `GNUPGHOME` in the running `gitea` service.
 
 ## Uninstall
 
@@ -54,23 +163,21 @@ TeaChart removes the containers and cleans up `.teachart/` by default. The host 
 
 ## Configuration reference
 
-The tables list the settings in [values.yaml](values.yaml). Password entries link to their exact public defaults. Settings marked unused have no effect on the generated Compose services.
+The tables list the settings in [values.yaml](values.yaml).
 
 ### Global
 
 | Key | Default | Description |
 | --- | --- | --- |
 | `global.imageRegistry` | `""` | Overrides the registry for all three images unless an image has a full override. |
-| `global.imagePullSecrets` | `[]` | Registry credentials list (unused). |
-| `global.storageClass` | `""` | Storage class (unused). |
-| `global.hostAliases` | `[]` | Extra host mappings (unused). |
+| `global.hostAliases` | `[]` | Extra host names for the three Gitea services. Each entry has an `ip` and a list of `hostnames`. |
 
 ### Service
 
 | Key | Default | Description |
 | --- | --- | --- |
-| `service.http.port` | `3000` | Container HTTP port and default Gitea HTTP listener. |
-| `service.ssh.port` | `22` | Container target for the host SSH port. |
+| `service.http.port` | `3000` | HTTP port inside the container. The runner follows it. See [Addresses and ports](#addresses-and-ports). |
+| `service.ssh.port` | `""` | SSH port inside the container. Empty selects `2222` for the rootless image and `22` for the rootful image. A value changes both the listener and the port mapping. |
 
 ### Image
 
@@ -80,7 +187,7 @@ The tables list the settings in [values.yaml](values.yaml). Password entries lin
 | `image.repository` | `gitea/gitea` | Repository for all three Gitea services. |
 | `image.tag` | `""` | Falls back to `appVersion` in [Chart.yaml](Chart.yaml), currently `28.4.0`. |
 | `image.digest` | `""` | Digest appended after `@` to pin the image. |
-| `image.pullPolicy` | `IfNotPresent` | Pull policy (unused). |
+| `image.pullPolicy` | `IfNotPresent` | `IfNotPresent`, `Always` or `Never`. Becomes `missing`, `always` or `never` in Compose's `pull_policy`. |
 | `image.rootless` | `true` | Adds `-rootless` to the generated tag and selects rootless setup and SSH defaults. |
 | `image.fullOverride` | `""` | Complete image reference. Match `image.rootless` to this image separately. |
 
@@ -89,41 +196,59 @@ The tables list the settings in [values.yaml](values.yaml). Password entries lin
 | Key | Default | Description |
 | --- | --- | --- |
 | `deployment.env` | `[]` | Extra `NAME=value` entries for `gitea-init` and `gitea-config` only. |
-| `deployment.terminationGracePeriodSeconds` | `60` | Shutdown grace period in seconds (unused). |
-| `deployment.labels` | `{}` | Deployment labels (unused). |
-| `deployment.annotations` | `{}` | Deployment annotations (unused). |
+| `deployment.terminationGracePeriodSeconds` | `60` | Seconds the `gitea` service has to shut down before it is killed. |
+| `deployment.labels` | `{}` | Labels for the `gitea` service. |
 
 ### Signing
 
 | Key | Default | Description |
 | --- | --- | --- |
-| `signing.enabled` | `false` | Sets `GNUPGHOME` in both setup services. The chart does not import a key. |
+| `signing.enabled` | `false` | Sets `GNUPGHOME` in the three Gitea services. The chart does not import a key. Place your keys in `signing.gpgHome` yourself. |
 | `signing.gpgHome` | `/data/git/.gnupg` | GPG directory when enabled. |
-| `signing.privateKey` | `""` | Inline signing key (unused). |
-| `signing.existingSecret` | `""` | Signing secret name (unused). |
 
 ### Gitea
 
 | Key | Default | Description |
 | --- | --- | --- |
 | `gitea.volumes.data` | `./gitea` | Host directory mounted at `/data`. |
-| `gitea.ports.http` | `3000` | Published HTTP port on the host. |
-| `gitea.ports.ssh` | `2222` | Published SSH port on the host. |
+| `gitea.ports.http` | `3000` | Published HTTP port on the host. Also used in the default `ROOT_URL`. |
+| `gitea.ports.ssh` | `2222` | Published SSH port on the host. Also the default port in SSH clone URLs. |
 | `gitea.admin.username` | `gitea_admin` | Administrator login used for setup and runner registration. |
-| `gitea.admin.password` | [values.yaml#L96](https://github.com/TeaChart/gitea/blob/514cea7cb98ea78f7dc04e65c5d15443975af972/values.yaml#L96) | Administrator password synchronized during setup. Override it. |
+| `gitea.admin.password` | `""` | **Required.** Administrator password synchronized during setup. Use letters and digits. |
 | `gitea.admin.email` | `"gitea@local.domain"` | Email used when creating the administrator. |
 | `gitea.metrics.enabled` | `false` | Default for `ENABLED` in `[metrics]`. |
-| `gitea.metrics.serviceMonitor.enabled` | `false` | ServiceMonitor switch (unused). |
-| `gitea.config.server.SSH_PORT` | `22` | SSH port advertised in clone URLs. |
-| `gitea.config.server.SSH_LISTEN_PORT` | `2222` | Port for the built-in SSH listener. |
-| `gitea.ssh.logLevel` | `"INFO"` | OpenSSH log level (unused). |
-| `gitea.ssh.image.repository` | `gitea/gitea` | SSH image repository (unused). |
-| `gitea.ssh.image.tag` | `nightly` | SSH image tag (unused). |
-| `gitea.ssh.image.rootless` | `false` | SSH image rootless mode (unused). |
+| `gitea.config` | `{}` | Gitea settings written to `app.ini`. |
+| `gitea.ssh.logLevel` | `"INFO"` | OpenSSH log level. Applies only to the rootful image using OpenSSH. |
+
+#### Addresses and ports
+
+The chart fills in the following keys under `gitea.config.server`. Values you set yourself take precedence.
+
+| Key | Automatic value |
+| --- | --- |
+| `ROOT_URL` | `http://127.0.0.1:<gitea.ports.http>/`. If you set only `DOMAIN`, it is `http://<DOMAIN>` with no port added. |
+| `DOMAIN` | `127.0.0.1`. If you set only `ROOT_URL`, it is the hostname from that URL. |
+| `SSH_DOMAIN` | `DOMAIN` without its port. |
+| `SSH_PORT` | `gitea.ports.ssh`. |
+
+**Access from other machines.** Set `ROOT_URL` to the URL users open. HTTP and SSH clone URLs then use its hostname.
+
+```yaml
+gitea:
+  config:
+    server:
+      ROOT_URL: "http://git.example.com:3000/"
+```
+
+To apply changes under `gitea.config` to an existing installation, run `teachart upgrade -f my-values.yaml --force-recreate`. Without `--force-recreate`, the running Gitea may keep its old settings.
+
+**SSH server.** The rootless image uses Gitea's built-in SSH server, and the rootful image uses OpenSSH. Setting `gitea.config.server.START_SSH_SERVER` to `true` with the rootful image selects the built-in server, which listens on `2222` by default. With the built-in server, `gitea.config.server.SSH_LISTEN_PORT` takes precedence over `service.ssh.port`.
+
+**HTTP port inside the container.** If you set `gitea.config.server.HTTP_PORT`, it takes precedence over `service.http.port` as the container port. The runner stores the server address when it registers. After changing the container port on an existing installation, delete `./runner/data/.runner` and restart the runner container. Once it re-registers, go to **Site Administration > Actions > Runners** in Gitea and remove the old offline entry matching `runner.name`.
 
 #### How `gitea.config` becomes `app.ini`
 
-Each mapping under `gitea.config` names an INI section. Its entries become `KEY=value` lines. For example, `gitea.config.server.SSH_PORT` produces `SSH_PORT=22` in `[server]` by default. Only `APP_NAME`, `RUN_USER` and `RUN_MODE` are allowed as top-level scalar keys. They go in the INI root.
+Each mapping under `gitea.config` names an INI section. Its entries become `KEY=value` lines. For example, setting `gitea.config.server.LANDING_PAGE` to `explore` produces `LANDING_PAGE=explore` in `[server]`. Only `APP_NAME`, `RUN_USER` and `RUN_MODE` are allowed as top-level scalar keys. They go in the INI root.
 
 [The template helpers](templates/_helpers.tpl) fill in defaults and mount each nonempty section as a Compose config. With PostgreSQL enabled, they set the database type, name, user and password and supply a host if missing. [The initialization script](templates/scripts/gitea/config_environment.sh) converts entries to uppercase `GITEA__SECTION__KEY` variables (`GITEA____KEY` at the root), restores preset `GITEA__` variables with higher priority and runs `environment-to-ini` to write `/data/gitea/conf/app.ini`.
 
@@ -136,13 +261,12 @@ Each mapping under `gitea.config` names an INI section. Its entries become `KEY=
 | `postgresql.image.repository` | `postgres` | PostgreSQL image repository. |
 | `postgresql.image.tag` | `"19.0"` | PostgreSQL image tag. |
 | `postgresql.image.digest` | `""` | Digest to pin the image. |
-| `postgresql.image.pullPolicy` | `IfNotPresent` | Pull policy (unused). |
+| `postgresql.image.pullPolicy` | `IfNotPresent` | Pull policy, with the same values as `image.pullPolicy`. |
 | `postgresql.image.fullOverride` | `""` | Complete PostgreSQL image reference. |
-| `postgresql.auth.password` | [values.yaml#L146](https://github.com/TeaChart/gitea/blob/514cea7cb98ea78f7dc04e65c5d15443975af972/values.yaml#L146) | Database password for initialization and Gitea connections. Override it. |
+| `postgresql.auth.password` | `""` | **Required** unless `postgresql.enabled` is `false`. Database password for initialization and Gitea connections. Use letters and digits. To change it later, follow [Change the passwords](#2-change-the-passwords). |
 | `postgresql.auth.database` | `gitea` | Initial database name. |
 | `postgresql.auth.username` | `gitea` | Database user for Gitea. |
 | `postgresql.ports.postgresql` | `5432` | Port in Gitea's default database address and `POSTGRES_PORT`. No host port is published. |
-| `postgresql.primary.persistence.size` | `10Gi` | Storage request (unused). |
 | `postgresql.volumes.data` | `./postgresql/data` | Host directory mounted at `/var/lib/postgresql`. |
 
 ### Gitea Runner
@@ -159,7 +283,7 @@ After conversion to Helm, the runner uses `runner.kubernetes.labels` (for exampl
 | `runner.image.repository` | `gitea/runner` | Runner image repository. |
 | `runner.image.tag` | `"6.2.0"` | Runner image tag. |
 | `runner.image.digest` | `""` | Digest to pin the image. |
-| `runner.image.pullPolicy` | `IfNotPresent` | Pull policy (unused). |
+| `runner.image.pullPolicy` | `IfNotPresent` | Pull policy, with the same values as `image.pullPolicy`. |
 | `runner.image.fullOverride` | `""` | Complete runner image reference. |
 | `runner.volumes.data` | `./runner/data` | Host directory for runner state at `/data`. |
 | `runner.volumes.config` | `./runner/config` | Host directory for `/config`. Startup regenerates `/config/config.yaml`. |
@@ -167,7 +291,4 @@ After conversion to Helm, the runner uses `runner.kubernetes.labels` (for exampl
 
 ## Known issues
 
-- **Runner and public HTTP URLs.** Keep `service.http.port` at `3000` because the runner uses `http://gitea:3000` for token retrieval and registration. Changing `gitea.ports.http` alone leaves public links and HTTP clone URLs on port `3000` because the default `DOMAIN` and `ROOT_URL` derive from the internal port. Set `gitea.config.server.ROOT_URL` to the URL users can reach, for example `http://git.example.com:8080/` when publishing port `8080` directly.
-- **Schema mismatch.** [values.schema.json](values.schema.json) describes `gitea.admin_username`, `gitea.admin_password` and `mysql`. The chart uses nested `gitea.admin` settings and PostgreSQL. Follow [values.yaml](values.yaml) for available settings.
 - **Relative paths.** `./gitea`, `./postgresql/data`, `./runner/data` and `./runner/config` resolve against the TeaChart project directory, which defaults to the working directory. Reuse that directory to retain access to your data.
-- **Rootless SSH.** The default port mapping targets container port `22`, while the built-in SSH server listens on `2222`. For the default rootless image, set `service.ssh.port` and `gitea.config.server.SSH_PORT` to `2222` to match the listener and published port. `SSH_DOMAIN` inherits `DOMAIN`, which includes the HTTP port by default. For valid SSH clone URLs, set `gitea.config.server.SSH_DOMAIN` to a reachable hostname without a port, such as `git.example.com` or `localhost` for local access.
