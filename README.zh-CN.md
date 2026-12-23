@@ -25,7 +25,7 @@
 teachart repo add gitea https://github.com/TeaChart/gitea
 ```
 
-**`gitea.admin.password` 和 `postgresql.auth.password` 没有默认值，必须自行设置。** 缺少任何一项时，`teachart install`、`upgrade`、`lint` 和 `convert` 都会停止，并提示缺少的键名。设置 `postgresql.enabled: false` 后，只需填写管理员密码。将以下内容保存为 `my-values.yaml`，用两个不同的随机长密码替换占位符。运行器脚本会将管理员密码直接嵌入 URL，因此密码请只使用字母和数字。请妥善保管此文件和生成的 `.teachart/` 目录，避免泄露。
+**`gitea.admin.password` 和 `postgresql.auth.password` 没有默认值，必须自行设置。** 缺少任何一项时，`teachart install`、`upgrade`、`lint` 和 `convert` 都会停止，并提示缺少的键名。设置 `postgresql.enabled: false` 后，只需填写管理员密码。将以下内容保存为 `my-values.yaml`，用两个不同的随机长密码替换占位符。运行器脚本会将管理员密码直接嵌入 URL，因此密码请只使用字母和数字。请保留引号，因为不加引号的纯数字密码会被当作数字读取，内容可能改变，例如 `12345678` 会变成 `1.2345678e+07`。请妥善保管此文件和生成的 `.teachart/` 目录，避免泄露。
 
 ```yaml
 gitea:
@@ -74,6 +74,7 @@ teachart upgrade -f my-values.yaml
 - 如果安装时指定了 `--commit`，请加上 `--version latest`，否则会停留在原来的提交。
 - 如果 `upgrade` 提示找不到安装记录，说明安装时的 TeaChart 版本还没有这项功能。请改为在同一目录中执行 `teachart install gitea -f my-values.yaml`。
 - 如果缺少密码，升级会在改动任何容器之前停止，运行中的容器和数据都不受影响。
+- 如果文件中有不加引号的纯数字密码，请原样保留。Gitea 和 PostgreSQL 实际使用的已经是转换后的内容，例如 `12345678` 对应 `1.2345678e+07`，补上引号等于换了密码。请等到下一步更换密码时再加引号。
 
 **这两个旧密码是公开的。** 只要用过其中任何一个，请接着更换。
 
@@ -135,10 +136,10 @@ teachart upgrade -f my-values.yaml --reset-values --force-recreate
 - `postgresql.primary.persistence.size`
 - `signing.privateKey` 和 `signing.existingSecret`
 
-**更严格的类型检查。** [values.schema.json](values.schema.json) 现已与 `values.yaml` 一致，以下写法会被拒绝。纯数字的密码和加引号的端口号仍可使用。
+**更严格的类型检查。** [values.schema.json](values.schema.json) 现已与 `values.yaml` 一致，以下写法会被拒绝。不加引号的纯数字密码和加引号的端口号仍可使用。
 
 - 把布尔值写成字符串，例如 `image.rootless: "false"`。以前它会被当成真，请改为不带引号的 `false`。
-- 端口不是数字。
+- 端口不是数字。`gitea.ports.http` 和 `gitea.ports.ssh` 仍可带上宿主机地址，例如 `"127.0.0.1:3000"`。
 - `pullPolicy` 不是 `IfNotPresent`、`Always` 或 `Never`。
 - 数据结构不对，例如在需要映射的位置写了列表。
 
@@ -211,8 +212,8 @@ TeaChart 默认会移除容器并清理 `.teachart/`，宿主机上的数据和�
 | 键 | 默认值 | 说明 |
 | --- | --- | --- |
 | `gitea.volumes.data` | `./gitea` | 挂载到 `/data` 的宿主机目录。 |
-| `gitea.ports.http` | `3000` | 宿主机对外开放的 HTTP 端口，也用于默认的 `ROOT_URL`。 |
-| `gitea.ports.ssh` | `2222` | 宿主机对外开放的 SSH 端口，也是 SSH 克隆 URL 的默认端口。 |
+| `gitea.ports.http` | `3000` | 宿主机对外开放的 HTTP 端口，也用于默认的 `ROOT_URL`。可带上宿主机地址，只在该地址上监听，例如 `"127.0.0.1:3000"`。 |
+| `gitea.ports.ssh` | `2222` | 宿主机对外开放的 SSH 端口，也是 SSH 克隆 URL 的默认端口。同样可以带上宿主机地址。 |
 | `gitea.admin.username` | `gitea_admin` | 初始化和注册运行器时使用的管理员用户名。 |
 | `gitea.admin.password` | `""` | **必填。** 初始化时同步的管理员密码。请使用字母和数字。 |
 | `gitea.admin.email` | `"gitea@local.domain"` | 创建管理员账号时使用的邮箱。 |
@@ -226,10 +227,10 @@ chart 会自动填写 `gitea.config.server` 下的以下键。自己设置的值
 
 | 键 | 自动填写的值 |
 | --- | --- |
-| `ROOT_URL` | `http://127.0.0.1:<gitea.ports.http>/`。只设置了 `DOMAIN` 时为 `http://<DOMAIN>`，不追加端口。 |
+| `ROOT_URL` | `http://127.0.0.1:<port>/`，端口取自 `gitea.ports.http`。只设置了 `DOMAIN` 时为 `http://<DOMAIN>`，不追加端口。 |
 | `DOMAIN` | `127.0.0.1`。只设置了 `ROOT_URL` 时，取该 URL 中的主机名。 |
 | `SSH_DOMAIN` | 去掉端口的 `DOMAIN`。 |
-| `SSH_PORT` | `gitea.ports.ssh`。 |
+| `SSH_PORT` | `gitea.ports.ssh` 中的端口。 |
 
 **从其他机器访问。** 请将 `ROOT_URL` 设为用户实际打开的 URL，HTTP 和 SSH 克隆 URL 都会使用其中的主机名。
 
@@ -266,7 +267,7 @@ gitea:
 | `postgresql.auth.password` | `""` | **必填**，`postgresql.enabled` 为 `false` 时除外。初始化数据库和 Gitea 连接数据库时使用的密码。请使用字母和数字。以后更换时，请按[更换密码](#2-更换密码)操作。 |
 | `postgresql.auth.database` | `gitea` | 初始数据库名称。 |
 | `postgresql.auth.username` | `gitea` | Gitea 使用的数据库用户。 |
-| `postgresql.ports.postgresql` | `5432` | Gitea 默认数据库地址和 `POSTGRES_PORT` 中的端口。不会在宿主机上开放端口。 |
+| `postgresql.ports.postgresql` | `5432` | PostgreSQL 监听的端口，Gitea 也通过它连接数据库。不会在宿主机上开放端口。 |
 | `postgresql.volumes.data` | `./postgresql/data` | 挂载到 `/var/lib/postgresql` 的宿主机目录。 |
 
 ### Gitea Runner

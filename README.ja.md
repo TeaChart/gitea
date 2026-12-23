@@ -25,7 +25,7 @@ TeaChart と Docker をインストールした Linux ホストを使用して�
 teachart repo add gitea https://github.com/TeaChart/gitea
 ```
 
-**`gitea.admin.password` と `postgresql.auth.password` にはデフォルト値がないため、必ず両方を設定してください。** 不足している場合、`teachart install`、`upgrade`、`lint`、`convert` は不足しているキー名を表示して停止します。`postgresql.enabled: false` の場合に必要なのは管理者パスワードだけです。以下を `my-values.yaml` として保存し、2 つのプレースホルダーをそれぞれ異なるランダムな長いパスワードに置き換えてください。ランナーのスクリプトが管理者パスワードを URL に直接埋め込むため、パスワードには英数字のみを使用してください。このファイルと生成される `.teachart/` ディレクトリは非公開にしてください。
+**`gitea.admin.password` と `postgresql.auth.password` にはデフォルト値がないため、必ず両方を設定してください。** 不足している場合、`teachart install`、`upgrade`、`lint`、`convert` は不足しているキー名を表示して停止します。`postgresql.enabled: false` の場合に必要なのは管理者パスワードだけです。以下を `my-values.yaml` として保存し、2 つのプレースホルダーをそれぞれ異なるランダムな長いパスワードに置き換えてください。ランナーのスクリプトが管理者パスワードを URL に直接埋め込むため、パスワードには英数字のみを使用してください。引用符は外さないでください。数字だけのパスワードを引用符なしで書くと数値として読み込まれ、`12345678` が `1.2345678e+07` になるように、内容が変わることがあります。このファイルと生成される `.teachart/` ディレクトリは非公開にしてください。
 
 ```yaml
 gitea:
@@ -74,6 +74,7 @@ teachart upgrade -f my-values.yaml
 - `--commit` を指定してインストールした場合は、`--version latest` を付けてください。付けないと元のコミットのままになります。
 - インストール記録がないというエラーが出る場合は、記録機能のない古い TeaChart でインストールされています。代わりに、同じディレクトリで `teachart install gitea -f my-values.yaml` を実行してください。
 - パスワードが不足している場合、アップグレードはコンテナに変更を加える前に停止します。稼働中のコンテナとデータには影響しません。
+- 数字だけのパスワードを引用符なしで書いている場合は、そのまま残してください。Gitea と PostgreSQL では、`12345678` なら `1.2345678e+07` のように、変換後の内容がすでに使われています。引用符を付けるとパスワードが変わってしまうため、次の手順でパスワードを変更するときに付けてください。
 
 **この 2 つの旧パスワードは公開されています。** どちらかを使っていた場合は、続けて変更してください。
 
@@ -135,10 +136,10 @@ teachart upgrade -f my-values.yaml --reset-values --force-recreate
 - `postgresql.primary.persistence.size`
 - `signing.privateKey` と `signing.existingSecret`
 
-**型チェックの厳格化。** [values.schema.json](values.schema.json) が `values.yaml` と一致するようになり、以下の書き方はエラーになります。数字だけのパスワードと、引用符で囲んだポート番号は引き続き使えます。
+**型チェックの厳格化。** [values.schema.json](values.schema.json) が `values.yaml` と一致するようになり、以下の書き方はエラーになります。引用符なしの数字だけのパスワードと、引用符で囲んだポート番号は引き続き使えます。
 
 - `image.rootless: "false"` のように、真偽値を文字列で書いたもの。以前は真として扱われていました。引用符なしの `false` に直してください。
-- 数値ではないポート。
+- 数値ではないポート。ただし `gitea.ports.http` と `gitea.ports.ssh` には、引き続き `"127.0.0.1:3000"` のようにホストのアドレスを付けられます。
 - `IfNotPresent`、`Always`、`Never` 以外の `pullPolicy`。
 - マッピングが必要な箇所にリストを書くなど、データ構造が異なるもの。
 
@@ -211,8 +212,8 @@ teachart uninstall
 | キー | デフォルト値 | 説明 |
 | --- | --- | --- |
 | `gitea.volumes.data` | `./gitea` | `/data` にマウントするホストディレクトリ。 |
-| `gitea.ports.http` | `3000` | ホストで公開する HTTP ポート。デフォルトの `ROOT_URL` にも使われます。 |
-| `gitea.ports.ssh` | `2222` | ホストで公開する SSH ポート。SSH クローン URL のデフォルトのポートにもなります。 |
+| `gitea.ports.http` | `3000` | ホストで公開する HTTP ポート。デフォルトの `ROOT_URL` にも使われます。`"127.0.0.1:3000"` のようにホストのアドレスを付けると、そのアドレスでのみ待ち受けます。 |
+| `gitea.ports.ssh` | `2222` | ホストで公開する SSH ポート。SSH クローン URL のデフォルトのポートにもなります。同様にホストのアドレスを付けられます。 |
 | `gitea.admin.username` | `gitea_admin` | 初期設定とランナー登録に使用する管理者のユーザー名。 |
 | `gitea.admin.password` | `""` | **必須。** 初期設定時に同期する管理者パスワード。英数字を使用してください。 |
 | `gitea.admin.email` | `"gitea@local.domain"` | 管理者の作成時に使用するメールアドレス。 |
@@ -226,10 +227,10 @@ teachart uninstall
 
 | キー | 自動設定される値 |
 | --- | --- |
-| `ROOT_URL` | `http://127.0.0.1:<gitea.ports.http>/`。`DOMAIN` だけを設定した場合は `http://<DOMAIN>` となり、ポートは追加されません。 |
+| `ROOT_URL` | `http://127.0.0.1:<port>/`。ポートは `gitea.ports.http` から取得します。`DOMAIN` だけを設定した場合は `http://<DOMAIN>` となり、ポートは追加されません。 |
 | `DOMAIN` | `127.0.0.1`。`ROOT_URL` だけを設定した場合は、その URL のホスト名になります。 |
 | `SSH_DOMAIN` | `DOMAIN` からポートを除いた値。 |
-| `SSH_PORT` | `gitea.ports.ssh`。 |
+| `SSH_PORT` | `gitea.ports.ssh` のポート。 |
 
 **他のマシンからのアクセス。** `ROOT_URL` には、ユーザーが実際に開く URL を設定してください。HTTP と SSH のクローン URL にもそのホスト名が使われます。
 
@@ -266,7 +267,7 @@ gitea:
 | `postgresql.auth.password` | `""` | **必須**（`postgresql.enabled` が `false` の場合を除く）。データベースの初期化と Gitea からの接続に使用するパスワード。英数字を使用してください。後から変更する場合は、[パスワードを変更する](#2-パスワードを変更する)の手順に従ってください。 |
 | `postgresql.auth.database` | `gitea` | 初期データベース名。 |
 | `postgresql.auth.username` | `gitea` | Gitea が使用するデータベースユーザー。 |
-| `postgresql.ports.postgresql` | `5432` | Gitea のデフォルトのデータベース接続先と `POSTGRES_PORT` に指定するポート。ホストには公開されません。 |
+| `postgresql.ports.postgresql` | `5432` | PostgreSQL が待ち受け、Gitea が接続するポート。ホストには公開されません。 |
 | `postgresql.volumes.data` | `./postgresql/data` | `/var/lib/postgresql` にマウントするホストディレクトリ。 |
 
 ### Gitea Runner

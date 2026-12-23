@@ -25,7 +25,7 @@ Work in a dedicated project directory. Register the chart repository once.
 teachart repo add gitea https://github.com/TeaChart/gitea
 ```
 
-**`gitea.admin.password` and `postgresql.auth.password` have no defaults, so you must set both.** If one is missing, `teachart install`, `upgrade`, `lint` and `convert` stop with a message naming it. With `postgresql.enabled: false`, only the admin password is required. Save the following as `my-values.yaml` and replace both placeholders with different long, randomly generated passwords. Use only letters and digits, because the runner script embeds the admin password directly in a URL. Keep this file and the generated `.teachart/` directory private.
+**`gitea.admin.password` and `postgresql.auth.password` have no defaults, so you must set both.** If one is missing, `teachart install`, `upgrade`, `lint` and `convert` stop with a message naming it. With `postgresql.enabled: false`, only the admin password is required. Save the following as `my-values.yaml` and replace both placeholders with different long, randomly generated passwords. Use only letters and digits, because the runner script embeds the admin password directly in a URL. Keep the quotes, because an unquoted all-digit password is read as a number and can change: `12345678` becomes `1.2345678e+07`. Keep this file and the generated `.teachart/` directory private.
 
 ```yaml
 gitea:
@@ -74,6 +74,7 @@ teachart upgrade -f my-values.yaml
 - If you installed with `--commit`, add `--version latest` to leave that commit.
 - If `upgrade` reports that there is no install record, the installation predates install records. Run `teachart install gitea -f my-values.yaml` in the same directory instead.
 - If a password is missing, the upgrade stops before it touches any container. The running containers and your data stay as they are.
+- If your file has an all-digit password without quotes, leave it exactly as written. Gitea and PostgreSQL already use the converted form, for example `1.2345678e+07` for `12345678`, so adding quotes changes the password. Add them only when you change the password in the next step.
 
 **These two old passwords are public.** If you used either one, change it next.
 
@@ -135,10 +136,10 @@ teachart upgrade -f my-values.yaml --reset-values --force-recreate
 - `postgresql.primary.persistence.size`
 - `signing.privateKey` and `signing.existingSecret`
 
-**Stricter types.** [values.schema.json](values.schema.json) now matches `values.yaml`, and the following are rejected. Numeric passwords and quoted port numbers are still accepted.
+**Stricter types.** [values.schema.json](values.schema.json) now matches `values.yaml`, and the following are rejected. Unquoted numeric passwords and quoted port numbers are still accepted.
 
 - Booleans written as strings, such as `image.rootless: "false"`. This used to count as true. Write `false` without quotes.
-- Ports that are not numbers.
+- Ports that are not numbers. `gitea.ports.http` and `gitea.ports.ssh` may still include a host address, such as `"127.0.0.1:3000"`.
 - `pullPolicy` values other than `IfNotPresent`, `Always` and `Never`.
 - The wrong kind of container, such as a list where a mapping is expected.
 
@@ -211,8 +212,8 @@ The tables list the settings in [values.yaml](values.yaml).
 | Key | Default | Description |
 | --- | --- | --- |
 | `gitea.volumes.data` | `./gitea` | Host directory mounted at `/data`. |
-| `gitea.ports.http` | `3000` | Published HTTP port on the host. Also used in the default `ROOT_URL`. |
-| `gitea.ports.ssh` | `2222` | Published SSH port on the host. Also the default port in SSH clone URLs. |
+| `gitea.ports.http` | `3000` | Published HTTP port on the host. Also used in the default `ROOT_URL`. Add a host address to listen only there, for example `"127.0.0.1:3000"`. |
+| `gitea.ports.ssh` | `2222` | Published SSH port on the host. Also the default port in SSH clone URLs. Accepts a host address in the same way. |
 | `gitea.admin.username` | `gitea_admin` | Administrator login used for setup and runner registration. |
 | `gitea.admin.password` | `""` | **Required.** Administrator password synchronized during setup. Use letters and digits. |
 | `gitea.admin.email` | `"gitea@local.domain"` | Email used when creating the administrator. |
@@ -226,10 +227,10 @@ The chart fills in the following keys under `gitea.config.server`. Values you se
 
 | Key | Automatic value |
 | --- | --- |
-| `ROOT_URL` | `http://127.0.0.1:<gitea.ports.http>/`. If you set only `DOMAIN`, it is `http://<DOMAIN>` with no port added. |
+| `ROOT_URL` | `http://127.0.0.1:<port>/` with the port from `gitea.ports.http`. If you set only `DOMAIN`, it is `http://<DOMAIN>` with no port added. |
 | `DOMAIN` | `127.0.0.1`. If you set only `ROOT_URL`, it is the hostname from that URL. |
 | `SSH_DOMAIN` | `DOMAIN` without its port. |
-| `SSH_PORT` | `gitea.ports.ssh`. |
+| `SSH_PORT` | The port from `gitea.ports.ssh`. |
 
 **Access from other machines.** Set `ROOT_URL` to the URL users open. HTTP and SSH clone URLs then use its hostname.
 
@@ -266,7 +267,7 @@ Each mapping under `gitea.config` names an INI section. Its entries become `KEY=
 | `postgresql.auth.password` | `""` | **Required** unless `postgresql.enabled` is `false`. Database password for initialization and Gitea connections. Use letters and digits. To change it later, follow [Change the passwords](#2-change-the-passwords). |
 | `postgresql.auth.database` | `gitea` | Initial database name. |
 | `postgresql.auth.username` | `gitea` | Database user for Gitea. |
-| `postgresql.ports.postgresql` | `5432` | Port in Gitea's default database address and `POSTGRES_PORT`. No host port is published. |
+| `postgresql.ports.postgresql` | `5432` | Port PostgreSQL listens on and Gitea connects to. No host port is published. |
 | `postgresql.volumes.data` | `./postgresql/data` | Host directory mounted at `/var/lib/postgresql`. |
 
 ### Gitea Runner
