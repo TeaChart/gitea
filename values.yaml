@@ -4,37 +4,31 @@
 ## @section Global
 #
 ## @param global.imageRegistry global image registry override
-## @param global.imagePullSecrets global image pull secrets override; can be extended by `imagePullSecrets`
-## @param global.storageClass global storage class override
-## @param global.hostAliases global hostAliases which will be added to the pod's hosts files
+## @param global.hostAliases extra host names added to the hosts file of the three Gitea services
 global:
   imageRegistry: ""
-  ## E.g.
-  ## imagePullSecrets:
-  ##   - myRegistryKeySecretName
-  ##
-  imagePullSecrets: []
-  storageClass: ""
   hostAliases: []
   # - ip: 192.168.137.2
   #   hostnames:
   #   - example.com
 
 ## @section Service
+## @param service.http.port HTTP port inside the container. `gitea.config.server.HTTP_PORT` takes precedence
+## @param service.ssh.port SSH port inside the container. If empty, 2222 for the built-in SSH server and rootless images, 22 for OpenSSH in the rootful image
 service:
   http:
     port: 3000
   ssh:
-    port: 22
+    port: ""
 
 ## @section Image
 ## @param image.registry image registry, e.g. gcr.io,docker.io
-## @param image.repository Image to start for this pod
+## @param image.repository Image used by the three Gitea services
 ## @param image.tag Visit: [Image tag](https://hub.docker.com/r/gitea/gitea/tags?page=1&ordering=last_updated). Defaults to `appVersion` within Chart.yaml.
 ## @param image.digest Image digest. Allows to pin the given image tag. Useful for having control over mutable tags like `latest`
-## @param image.pullPolicy Image pull policy
-## @param image.rootless Wether or not to pull the rootless version of Gitea, only works on Gitea 1.14.x or higher
-## @param image.fullOverride Completely overrides the image registry, path/image, tag and digest. **Adjust `image.rootless` accordingly and review [Rootless defaults](#rootless-defaults).**
+## @param image.pullPolicy Image pull policy: IfNotPresent, Always, Never, or empty to use the default of Docker Compose
+## @param image.rootless Whether or not to use the rootless version of Gitea, only works on Gitea 1.14.x or higher
+## @param image.fullOverride Completely overrides the image registry, path/image, tag and digest. **Adjust `image.rootless` accordingly.**
 image:
   registry: ""
   repository: gitea/gitea
@@ -45,34 +39,25 @@ image:
   rootless: true
   fullOverride: ""
 
-## @param deployment.env  Additional environment variables to pass to containers
-## @param deployment.terminationGracePeriodSeconds How long to wait until forcefully kill the pod
-## @param deployment.labels Labels for the deployment
-## @param deployment.annotations Annotations for the Gitea deployment to be created
+## @section Deployment
+## @param deployment.env Additional environment variables to pass to the two setup services
+## @param deployment.terminationGracePeriodSeconds How long to wait for the `gitea` service to stop before it is killed
+## @param deployment.labels Labels for the `gitea` service
 deployment:
   env:
     []
     # - VARIABLE=my-value
   terminationGracePeriodSeconds: 60
   labels: {}
-  annotations: {}
 
 # Configure commit/action signing prerequisites
 ## @section Signing
 #
-## @param signing.enabled Enable commit/action signing
+## @param signing.enabled Set `GNUPGHOME` in the three Gitea services. The key has to be added to `signing.gpgHome` separately
 ## @param signing.gpgHome GPG home directory
-## @param signing.privateKey Inline private gpg key for signed Gitea actions
-## @param signing.existingSecret Use an existing secret to store the value of `signing.privateKey`
 signing:
   enabled: false
   gpgHome: /data/git/.gnupg
-  privateKey: ""
-  # privateKey: |-
-  #   -----BEGIN PGP PRIVATE KEY BLOCK-----
-  #   ...
-  #   -----END PGP PRIVATE KEY BLOCK-----
-  existingSecret: ""
 
 ## @section Gitea
 #
@@ -81,37 +66,30 @@ gitea:
   volumes:
     data: ./gitea
 
-  ## @param .Values.gitea.ports.http http port to outside of the container
-  ## @param .Values.gitea.ports.ssh ssh port to outside of the container
+  ## @param gitea.ports.http http port to outside of the container, also used in the default `ROOT_URL`
+  ## @param gitea.ports.ssh ssh port to outside of the container, also the default `SSH_PORT`
   ports:
     http: 3000
     ssh: 2222
 
   ## @param gitea.admin.username Username for the Gitea admin user
-  ## @param gitea.admin.existingSecret Use an existing secret to store admin user credentials
-  ## @param gitea.admin.password Password for the Gitea admin user
+  ## @param gitea.admin.password Password for the Gitea admin user (required)
   ## @param gitea.admin.email Email for the Gitea admin user
   admin:
     username: gitea_admin
-    password: r8sA8CPHD9!bt6d
+    password: ""
     email: "gitea@local.domain"
 
   ## @param gitea.metrics.enabled Enable Gitea metrics
-  ## @param gitea.metrics.serviceMonitor.enabled Enable Gitea metrics service monitor
   metrics:
     enabled: false
-    serviceMonitor:
-      enabled: false
-      #  additionalLabels:
-      #    prometheus-release: prom1
 
-  config:
-    #  APP_NAME: "Gitea: Git with a cup of tea"
-    #  RUN_MODE: dev
-    server:
-      SSH_PORT: 22 # rootful image
-      SSH_LISTEN_PORT: 2222 # rootless image
-  #
+  ## @param gitea.config Settings for app.ini, grouped by section
+  config: {}
+  #  APP_NAME: "Gitea: Git with a cup of tea"
+  #  RUN_MODE: dev
+  #  server:
+  #    ROOT_URL: https://git.example.com/
   #  security:
   #    PASSWORD_COMPLEXITY: spec
 
@@ -119,41 +97,31 @@ gitea:
   ssh:
     logLevel: "INFO"
 
-    image:
-      repository: gitea/gitea
-      tag: nightly
-      rootless: false
-
 ## @section PostgreSQL
 #
 ## @param postgresql.enabled Enable PostgreSQL
-## @param postgresql.auth.password Password for the `gitea` user (overrides `auth.password`)
-## @param postgresql.auth.database Name for a custom database to create (overrides `auth.database`)
-## @param postgresql.auth.username Name for a custom user to create (overrides `auth.username`)
-## @param postgresql.service.ports.postgresql PostgreSQL service port (overrides `service.ports.postgresql`)
-## @param postgresql.primary.persistence.size PVC Storage Request for PostgreSQL volume
+## @param postgresql.image.pullPolicy Image pull policy, same values as `image.pullPolicy`
+## @param postgresql.auth.password Password for the database user (required if `postgresql.enabled` is true). Only applied when the database is created
+## @param postgresql.auth.database Name of the database to create
+## @param postgresql.auth.username Name of the database user to create
+## @param postgresql.ports.postgresql PostgreSQL port used in the default database address
 postgresql:
   enabled: true
   image:
     registry: ""
     repository: postgres
-    # Overrides the image tag whose default is the chart appVersion.
     tag: "19.0"
     digest: ""
     pullPolicy: IfNotPresent
     fullOverride: ""
   auth:
-    password: gitea
+    password: ""
     database: gitea
     username: gitea
   ports:
     postgresql: 5432
-  primary:
-    persistence:
-      size: 10Gi
 
-  ## @param runner.volumes.data data mount path
-  ## @param runner.volumes.config config mount path
+  ## @param postgresql.volumes.data data mount path
   volumes:
     data: ./postgresql/data
 
@@ -165,10 +133,10 @@ runner:
   ## @param runner.name Gitea Runner name
   name: gitea_runner
 
+  ## @param runner.image.pullPolicy Image pull policy, same values as `image.pullPolicy`
   image:
     registry: ""
     repository: gitea/runner
-    # Overrides the image tag whose default is the chart appVersion.
     tag: "6.2.0"
     digest: ""
     pullPolicy: IfNotPresent
@@ -180,8 +148,9 @@ runner:
     data: ./runner/data
     config: ./runner/config
 
-  ## @param runner.runner_labels Gitea Runner labels
+  ## @param runner.labels Gitea Runner labels
   labels: ubuntu-latest:docker://node:24-bookworm,ubuntu-24.04:docker://node:24-bookworm,ubuntu-22.04:docker://node:24-bookworm
 
+  ## @param runner.kubernetes.labels Gitea Runner labels used after converting the chart to Helm
   kubernetes:
     labels: ubuntu-latest:kubernetes://node:24-bookworm,ubuntu-24.04:kubernetes://node:24-bookworm,ubuntu-22.04:kubernetes://node:24-bookworm

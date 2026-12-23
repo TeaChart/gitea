@@ -11,7 +11,7 @@ echo '==== BEGIN GITEA CONFIGURATION ===='
   exit 1
 }
 
-{{- if and .Values.gitea.admin.username .Values.gitea.admin.password }}
+{{- if .Values.gitea.admin.username }}
 function configure_admin_user() {
   local full_admin_list=$(gitea admin user list --admin)
   local actual_user_table=''

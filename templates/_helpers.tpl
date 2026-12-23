@@ -109,29 +109,41 @@ Create image name and tag used by the deployment.
 {{- end -}}
 {{- end -}}
 
-{{/*
-Docker Image Registry Secret Names evaluating values as templates
-*/}}
-{{- define "gitea.images.pullSecrets" -}}
-{{- $pullSecrets := .Values.imagePullSecrets -}}
-{{- range .Values.global.imagePullSecrets -}}
-    {{- $pullSecrets = append $pullSecrets (dict "name" .) -}}
+{{- define "gitea.pull_policy" -}}
+{{- get (dict "IfNotPresent" "missing" "Always" "always" "Never" "never") (get . "pullPolicy" | toString) -}}
 {{- end -}}
-{{- if (not (empty $pullSecrets)) }}
-imagePullSecrets:
-{{ toYaml $pullSecrets }}
+
+{{- define "gitea.extra_hosts" -}}
+{{- range get .Values.global "hostAliases" | default list }}
+{{- $ip := .ip }}
+{{- range .hostnames }}
+- {{ printf "%s=%s" . $ip | quote }}
+{{- end }}
 {{- end }}
 {{- end -}}
 
-
-{{/*
-Storage Class
-*/}}
-{{- define "gitea.persistence.storageClass" -}}
-{{- $storageClass := .Values.global.storageClass | default .Values.persistence.storageClass }}
-{{- if $storageClass }}
-storageClassName: {{ $storageClass | quote }}
+{{- /* Compose interpolates label values, so a literal "$" has to be doubled. */ -}}
+{{- define "gitea.service_labels" -}}
+{{- range $key, $value := get .Values.deployment "labels" | default dict }}
+{{ $key | quote }}: {{ ternary $value (toJson $value) (kindIs "string" $value) | replace "$" "$$" | quote }}
 {{- end }}
+{{- end -}}
+
+{{- /* Every template that reads a password includes this, because the render order is not fixed. */ -}}
+{{- define "gitea.require_passwords" -}}
+{{- $missing := list -}}
+{{- $example := "" -}}
+{{- if has (dig "admin" "password" "" .Values.gitea) (list nil "") -}}
+  {{- $missing = append $missing "gitea.admin.password" -}}
+  {{- $example = "\ngitea:\n  admin:\n    password: \"<password>\"" -}}
+{{- end -}}
+{{- if and .Values.postgresql.enabled (has (dig "auth" "password" "" .Values.postgresql) (list nil "")) -}}
+  {{- $missing = append $missing "postgresql.auth.password" -}}
+  {{- $example = printf "%s\npostgresql:\n  auth:\n    password: \"<password>\"" $example -}}
+{{- end -}}
+{{- if $missing -}}
+  {{- fail (printf "missing required values: %s\nSet them in a values file, for example my-values.yaml, and pass it with -f my-values.yaml:\n%s\n\nTo upgrade an existing installation, use the passwords it already has." (join ", " $missing) $example) -}}
+{{- end -}}
 {{- end -}}
 
 {{/*
@@ -144,12 +156,59 @@ com.docker.compose.service: gitea
 
 {{- define "postgresql.dns" -}}
 {{- if (index .Values "postgresql").enabled -}}
-{{- printf "postgresql:%g" .Values.postgresql.ports.postgresql -}}
+{{- printf "postgresql:%s" (.Values.postgresql.ports.postgresql | toString) -}}
 {{- end -}}
 {{- end -}}
 
-{{- define "gitea.default_domain" -}}
-{{- printf "127.0.0.1:%g" .Values.service.http.port -}}
+{{- /* Expects one of gitea.ports, which may carry a host address such as "127.0.0.1:3000". */ -}}
+{{- define "gitea.published_port" -}}
+{{- . | toString | regexFind "[0-9]+$" -}}
+{{- end -}}
+
+{{- define "gitea.http_port" -}}
+{{- include "gitea.inline_configuration.init" . -}}
+{{- get .Values.gitea.config.server "HTTP_PORT" | default .Values.service.http.port | toString -}}
+{{- end -}}
+
+{{- /* Returns "true" or "". The accepted strings are those of Gitea's ini parser. */ -}}
+{{- define "gitea.builtin_ssh" -}}
+{{- include "gitea.inline_configuration.init" . -}}
+{{- $start := get .Values.gitea.config.server "START_SSH_SERVER" -}}
+{{- if or (not (hasKey .Values.gitea.config.server "START_SSH_SERVER")) (kindIs "invalid" $start) -}}
+  {{- $start = .Values.image.rootless -}}
+{{- end -}}
+{{- if has ($start | toString) (list "1" "t" "T" "true" "TRUE" "True" "YES" "yes" "Yes" "y" "ON" "on" "On") -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{- define "gitea.ssh_port" -}}
+{{- $builtin := include "gitea.builtin_ssh" . -}}
+{{- $port := get .Values.service.ssh "port" -}}
+{{- if $builtin -}}
+  {{- $port = get .Values.gitea.config.server "SSH_LISTEN_PORT" | default $port -}}
+{{- end -}}
+{{- $port | default (ternary "2222" "22" (or (ne $builtin "") .Values.image.rootless)) | toString -}}
+{{- end -}}
+
+{{- /* The rootful image always starts OpenSSH, so it must stay off the port of the built-in server. */ -}}
+{{- define "gitea.openssh_port" -}}
+{{- $port := include "gitea.ssh_port" . -}}
+{{- if include "gitea.builtin_ssh" . -}}
+  {{- $port = ternary "2222" "22" (eq $port "22") -}}
+{{- end -}}
+{{- $port -}}
+{{- end -}}
+
+{{- /* Hostname of a URL without port or IPv6 brackets, empty if it cannot be determined. */ -}}
+{{- define "gitea.url_hostname" -}}
+{{- regexReplaceAll "^(?:[^/]*//)?(?:[^@/]*@)?(\\[[^\\]]*\\]|[^:/?#%]*).*$" (. | toString) "${1}" | trimPrefix "[" | trimSuffix "]" -}}
+{{- end -}}
+
+{{- /* Strips the port from "host:port" and "[ipv6]:port". A bare IPv6 address has no port. */ -}}
+{{- define "gitea.strip_port" -}}
+{{- $host := regexReplaceAll "^\\[([^\\]]*)\\].*$" (. | toString) "${1}" -}}
+{{- regexReplaceAll "^([^:]*):[0-9]*$" $host "${1}" -}}
 {{- end -}}
 
 {{- define "gitea.ldap_settings" -}}
@@ -278,38 +337,14 @@ com.docker.compose.service: gitea
 {{- end -}}
 
 {{- define "gitea.inline_configuration.init" -}}
-  {{- if not (hasKey .Values.gitea.config "cache") -}}
-    {{- $_ := set .Values.gitea.config "cache" dict -}}
+  {{- if not (get .Values.gitea "config") -}}
+    {{- $_ := set .Values.gitea "config" dict -}}
   {{- end -}}
-  {{- if not (hasKey .Values.gitea.config "server") -}}
-    {{- $_ := set .Values.gitea.config "server" dict -}}
-  {{- end -}}
-  {{- if not (hasKey .Values.gitea.config "metrics") -}}
-    {{- $_ := set .Values.gitea.config "metrics" dict -}}
-  {{- end -}}
-  {{- if not (hasKey .Values.gitea.config "database") -}}
-    {{- $_ := set .Values.gitea.config "database" dict -}}
-  {{- end -}}
-  {{- if not (hasKey .Values.gitea.config "security") -}}
-    {{- $_ := set .Values.gitea.config "security" dict -}}
-  {{- end -}}
-  {{- if not (get .Values.gitea.config "repository") -}}
-    {{- $_ := set .Values.gitea.config "repository" dict -}}
-  {{- end -}}
-  {{- if not (hasKey .Values.gitea.config "oauth2") -}}
-    {{- $_ := set .Values.gitea.config "oauth2" dict -}}
-  {{- end -}}
-  {{- if not (hasKey .Values.gitea.config "session") -}}
-    {{- $_ := set .Values.gitea.config "session" dict -}}
-  {{- end -}}
-  {{- if not (hasKey .Values.gitea.config "queue") -}}
-    {{- $_ := set .Values.gitea.config "queue" dict -}}
-  {{- end -}}
-  {{- if not (hasKey .Values.gitea.config "queue.issue_indexer") -}}
-    {{- $_ := set .Values.gitea.config "queue.issue_indexer" dict -}}
-  {{- end -}}
-  {{- if not (hasKey .Values.gitea.config "indexer") -}}
-    {{- $_ := set .Values.gitea.config "indexer" dict -}}
+  {{- $config := .Values.gitea.config -}}
+  {{- range list "cache" "server" "metrics" "database" "security" "repository" "oauth2" "session" "queue" "queue.issue_indexer" "indexer" -}}
+    {{- if not (get $config .) -}}
+      {{- $_ := set $config . dict -}}
+    {{- end -}}
   {{- end -}}
 {{- end -}}
 
@@ -360,32 +395,28 @@ com.docker.compose.service: gitea
 {{- end -}}
 
 {{- define "gitea.inline_configuration.defaults.server" -}}
-  {{- if not (hasKey .Values.gitea.config.server "HTTP_PORT") -}}
-    {{- $_ := set .Values.gitea.config.server "HTTP_PORT" .Values.service.http.port -}}
-  {{- end -}}
+  {{- $_ := set .Values.gitea.config.server "HTTP_PORT" (include "gitea.http_port" .) -}}
   {{- if not (get .Values.gitea.config.server "PROTOCOL") -}}
     {{- $_ := set .Values.gitea.config.server "PROTOCOL" "http" -}}
   {{- end -}}
   {{- if not (get .Values.gitea.config.server "DOMAIN") -}}
-    {{- $_ := set .Values.gitea.config.server "DOMAIN" (include "gitea.default_domain" .) -}}
+    {{- if not (get .Values.gitea.config.server "ROOT_URL") -}}
+      {{- $_ := set .Values.gitea.config.server "ROOT_URL" (printf "%s://127.0.0.1:%s/" (include "gitea.public_protocol" .) (include "gitea.published_port" .Values.gitea.ports.http)) -}}
+    {{- end -}}
+    {{- $_ := set .Values.gitea.config.server "DOMAIN" (include "gitea.url_hostname" .Values.gitea.config.server.ROOT_URL | default "127.0.0.1") -}}
   {{- end -}}
   {{- if not (get .Values.gitea.config.server "ROOT_URL") -}}
-    {{- $_ := set .Values.gitea.config.server "ROOT_URL" (printf "%s://%s" (include "gitea.public_protocol" .) .Values.gitea.config.server.DOMAIN) -}}
+    {{- $host := regexReplaceAll "^([0-9a-fA-F.]*:[0-9a-fA-F.]*:[0-9a-fA-F:.]*)$" (.Values.gitea.config.server.DOMAIN | toString) "[${1}]" -}}
+    {{- $_ := set .Values.gitea.config.server "ROOT_URL" (printf "%s://%s" (include "gitea.public_protocol" .) $host) -}}
   {{- end -}}
   {{- if not (get .Values.gitea.config.server "SSH_DOMAIN") -}}
-    {{- $_ := set .Values.gitea.config.server "SSH_DOMAIN" .Values.gitea.config.server.DOMAIN -}}
+    {{- $_ := set .Values.gitea.config.server "SSH_DOMAIN" (include "gitea.strip_port" .Values.gitea.config.server.DOMAIN) -}}
   {{- end -}}
   {{- if not (get .Values.gitea.config.server "SSH_PORT") -}}
-    {{- $_ := set .Values.gitea.config.server "SSH_PORT" .Values.service.ssh.port -}}
+    {{- $_ := set .Values.gitea.config.server "SSH_PORT" (include "gitea.published_port" .Values.gitea.ports.ssh) -}}
   {{- end -}}
-  {{- if not (hasKey .Values.gitea.config.server "SSH_LISTEN_PORT") -}}
-    {{- if not .Values.image.rootless -}}
-      {{- $_ := set .Values.gitea.config.server "SSH_LISTEN_PORT" .Values.gitea.config.server.SSH_PORT -}}
-    {{- else -}}
-      {{- $_ := set .Values.gitea.config.server "SSH_LISTEN_PORT" "2222" -}}
-    {{- end -}}
-  {{- end -}}
-  {{- if not (hasKey .Values.gitea.config.server "START_SSH_SERVER") -}}
+  {{- $_ := set .Values.gitea.config.server "SSH_LISTEN_PORT" (include "gitea.ssh_port" .) -}}
+  {{- if or (not (hasKey .Values.gitea.config.server "START_SSH_SERVER")) (kindIs "invalid" (get .Values.gitea.config.server "START_SSH_SERVER")) -}}
     {{- if .Values.image.rootless -}}
       {{- $_ := set .Values.gitea.config.server "START_SSH_SERVER" "true" -}}
     {{- end -}}
@@ -426,10 +457,6 @@ com.docker.compose.service: gitea
   {{- else if gt (len .Values.extraVolumeMounts) 0 -}}
     {{- toYaml .Values.extraVolumeMounts -}}
   {{- end -}}
-{{- end -}}
-
-{{- define "gitea.gpg-key-secret-name" -}}
-{{ default (printf "%s-gpg-key" (include "gitea.fullname" .)) .Values.signing.existingSecret }}
 {{- end -}}
 
 {{- define "gitea.serviceAccountName" -}}
