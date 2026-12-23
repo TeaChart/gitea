@@ -97,9 +97,9 @@ expect_env() {
 }
 
 begin 'missing passwords are reported by key'
-rejected 'gitea\.admin\.password' -f "$WORK_DIR/db.yaml"
-rejected 'postgresql\.auth\.password' -f "$WORK_DIR/admin.yaml"
-rejected 'gitea\.admin\.password, postgresql\.auth\.password'
+rejected 'missing required values: gitea\.admin\.password$' -f "$WORK_DIR/db.yaml"
+rejected 'missing required values: postgresql\.auth\.password$' -f "$WORK_DIR/admin.yaml"
+rejected 'missing required values: gitea\.admin\.password, postgresql\.auth\.password$'
 
 begin 'external database needs only the admin password'
 render -f "$WORK_DIR/admin.yaml" --set postgresql.enabled=false
@@ -122,6 +122,8 @@ expect_server START_SSH_SERVER true
 begin 'SSH mapping, rootful'
 render "${BOTH[@]}" --set image.rootless=false
 expect_port 2222 22
+expect_server SSH_LISTEN_PORT 22
+expect_server START_SSH_SERVER false
 expect_env SSH_LISTEN_PORT gitea 22
 
 begin 'SSH mapping, rootful with the built-in server'
@@ -273,6 +275,6 @@ if ! diff "$WORK_DIR/values.keys" "$WORK_DIR/schema.keys" >"$WORK_DIR/keys.diff"
 fi
 
 begin 'image.rootless must be a boolean'
-rejected 'image[./]rootless' "${BOTH[@]}" --set-string image.rootless=false
+rejected '/image/rootless.*want boolean' "${BOTH[@]}" --set-string image.rootless=false
 
 echo 'All render tests passed.'

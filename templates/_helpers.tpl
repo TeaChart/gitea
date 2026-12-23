@@ -417,9 +417,8 @@ true
   {{- end -}}
   {{- $_ := set .Values.gitea.config.server "SSH_LISTEN_PORT" (include "gitea.ssh_port" .) -}}
   {{- if or (not (hasKey .Values.gitea.config.server "START_SSH_SERVER")) (kindIs "invalid" (get .Values.gitea.config.server "START_SSH_SERVER")) -}}
-    {{- if .Values.image.rootless -}}
-      {{- $_ := set .Values.gitea.config.server "START_SSH_SERVER" "true" -}}
-    {{- end -}}
+    {{- /* environment-to-ini never removes keys, so "false" has to replace the "true" of an earlier rootless install. */ -}}
+    {{- $_ := set .Values.gitea.config.server "START_SSH_SERVER" (ternary "true" "false" .Values.image.rootless) -}}
   {{- end -}}
   {{- if not (hasKey .Values.gitea.config.server "APP_DATA_PATH") -}}
     {{- $_ := set .Values.gitea.config.server "APP_DATA_PATH" "/data" -}}
