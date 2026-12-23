@@ -136,12 +136,14 @@ teachart upgrade -f my-values.yaml --reset-values --force-recreate
 - `postgresql.primary.persistence.size`
 - `signing.privateKey` 和 `signing.existingSecret`
 
-**更严格的类型检查。** [values.schema.json](values.schema.json) 现已与 `values.yaml` 一致，以下写法会被拒绝。不加引号的纯数字密码和加引号的端口号仍可使用。
+**更严格的类型检查。** [values.schema.json](values.schema.json) 现已与 `values.yaml` 一致。以下写法以前可以通过检查，现在会被拒绝。不加引号的纯数字密码仍可使用。
 
-- 把布尔值写成字符串，例如 `image.rootless: "false"`。以前它会被当成真，请改为不带引号的 `false`。
-- 端口不是数字。`gitea.ports.http` 和 `gitea.ports.ssh` 仍可带上宿主机地址，例如 `"127.0.0.1:3000"`。
-- `pullPolicy` 不是 `IfNotPresent`、`Always` 或 `Never`。
-- 数据结构不对，例如在需要映射的位置写了列表。
+- 在 `postgresql.enabled`、`signing.enabled` 和 `gitea.metrics.enabled` 中写带引号的 `"true"` 或 `"false"`。对前两项来说，`"false"` 以前会被当成真。请去掉引号。
+- 在 `service.ssh.port` 中带上协议后缀，例如 `"22/tcp"`。请只写数字。
+- `pullPolicy` 不是 `IfNotPresent`、`Always` 或 `Never`。以前这些值会被忽略。
+- 其他以前会被忽略的配置项写错了类型：`deployment.terminationGracePeriodSeconds` 必须是不带单位的整数，`deployment.labels` 必须是映射，`global.hostAliases` 必须是列表且每项包含 `ip` 和 `hostnames`，`gitea.ssh.logLevel` 必须是字符串。
+
+**新支持的端口写法。** `gitea.ports.http` 和 `gitea.ports.ssh` 现在可以使用加引号的数字，也可以带上宿主机地址，例如 `"127.0.0.1:3000"`。以前只接受不加引号的数字。`service.http.port` 和 `postgresql.ports.postgresql` 现在也可以使用加引号的数字，以前这样写会生成无效的地址。
 
 **行为变化。**
 

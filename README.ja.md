@@ -136,12 +136,14 @@ teachart upgrade -f my-values.yaml --reset-values --force-recreate
 - `postgresql.primary.persistence.size`
 - `signing.privateKey` と `signing.existingSecret`
 
-**型チェックの厳格化。** [values.schema.json](values.schema.json) が `values.yaml` と一致するようになり、以下の書き方はエラーになります。引用符なしの数字だけのパスワードと、引用符で囲んだポート番号は引き続き使えます。
+**型チェックの厳格化。** [values.schema.json](values.schema.json) が `values.yaml` と一致するようになりました。以下の書き方は以前は受け付けられていましたが、今後はエラーになります。引用符なしの数字だけのパスワードは引き続き使えます。
 
-- `image.rootless: "false"` のように、真偽値を文字列で書いたもの。以前は真として扱われていました。引用符なしの `false` に直してください。
-- 数値ではないポート。ただし `gitea.ports.http` と `gitea.ports.ssh` には、引き続き `"127.0.0.1:3000"` のようにホストのアドレスを付けられます。
-- `IfNotPresent`、`Always`、`Never` 以外の `pullPolicy`。
-- マッピングが必要な箇所にリストを書くなど、データ構造が異なるもの。
+- `postgresql.enabled`、`signing.enabled`、`gitea.metrics.enabled` に、引用符付きの `"true"` や `"false"` を書いたもの。最初の 2 つでは、`"false"` が真として扱われていました。引用符を外してください。
+- `service.ssh.port` に `"22/tcp"` のようなプロトコルの接尾辞を付けたもの。数字だけを書いてください。
+- `IfNotPresent`、`Always`、`Never` 以外の `pullPolicy`。以前は無視されていました。
+- 以前は無視されていた他の設定項目で、型が正しくないもの。`deployment.terminationGracePeriodSeconds` は単位なしの整数、`deployment.labels` はマッピング、`global.hostAliases` は `ip` と `hostnames` を持つ項目のリスト、`gitea.ssh.logLevel` は文字列で指定してください。
+
+**新しく使えるポートの書き方。** `gitea.ports.http` と `gitea.ports.ssh` に、引用符で囲んだ数字や、`"127.0.0.1:3000"` のようなホストのアドレス付きの値を指定できるようになりました。以前は引用符なしの数字だけでした。`service.http.port` と `postgresql.ports.postgresql` でも、引用符で囲んだ数字が使えるようになりました。以前は無効なアドレスが生成されていました。
 
 **動作の変更。**
 

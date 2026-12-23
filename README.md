@@ -136,12 +136,14 @@ teachart upgrade -f my-values.yaml --reset-values --force-recreate
 - `postgresql.primary.persistence.size`
 - `signing.privateKey` and `signing.existingSecret`
 
-**Stricter types.** [values.schema.json](values.schema.json) now matches `values.yaml`, and the following are rejected. Unquoted numeric passwords and quoted port numbers are still accepted.
+**Stricter types.** [values.schema.json](values.schema.json) now matches `values.yaml`. The following were accepted before and are now rejected. Unquoted numeric passwords are still accepted.
 
-- Booleans written as strings, such as `image.rootless: "false"`. This used to count as true. Write `false` without quotes.
-- Ports that are not numbers. `gitea.ports.http` and `gitea.ports.ssh` may still include a host address, such as `"127.0.0.1:3000"`.
-- `pullPolicy` values other than `IfNotPresent`, `Always` and `Never`.
-- The wrong kind of container, such as a list where a mapping is expected.
+- `"true"` or `"false"` in quotes for `postgresql.enabled`, `signing.enabled` and `gitea.metrics.enabled`. For the first two, `"false"` used to count as true. Remove the quotes.
+- A protocol suffix in `service.ssh.port`, such as `"22/tcp"`. Write only the number.
+- `pullPolicy` values other than `IfNotPresent`, `Always` and `Never`. They used to be ignored.
+- Wrong types in other settings that used to be ignored: `deployment.terminationGracePeriodSeconds` must be a whole number without a unit, `deployment.labels` a mapping, `global.hostAliases` a list of entries with `ip` and `hostnames`, and `gitea.ssh.logLevel` a string.
+
+**Newly accepted ports.** `gitea.ports.http` and `gitea.ports.ssh` now accept quoted numbers and a host address, such as `"127.0.0.1:3000"`. Before, they accepted only unquoted numbers. Quoted numbers now also work for `service.http.port` and `postgresql.ports.postgresql`, where they used to produce invalid addresses.
 
 **Behaviour changes.**
 
