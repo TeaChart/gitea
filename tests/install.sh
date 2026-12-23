@@ -49,6 +49,7 @@ base_url="http://127.0.0.1:$http_port"
 work=$(mktemp -d "${TMPDIR:-/tmp}/gitea-test.XXXXXXXX")
 project_dir="$work/project"
 installed=false
+replaced_volumes=
 
 # The passwords reach sed, curl and git through 0600 files because arguments are visible in ps.
 mask() {
@@ -90,6 +91,8 @@ cleanup() {
       [ -z "$ids" ] || docker rm -f -v $ids >/dev/null
       docker network rm "${project_name}_gitea" >/dev/null 2>&1
     fi
+    # shellcheck disable=SC2086
+    [ -z "$replaced_volumes" ] || docker volume rm $replaced_volumes >/dev/null 2>&1
   fi
   if ! rm -rf -- "$work" 2>/dev/null; then
     # Containers leave files in the bind mounts that only root can delete.
@@ -237,6 +240,9 @@ switch_to_rootful() {
   local rootless_image image restarts state
   rootless_image=$(inspect_service gitea '{{.Config.Image}}')
   [[ "$rootless_image" == *-rootless ]] || die "expected a rootless image before the switch, got $rootless_image"
+  # uninstall --volumes misses the anonymous volumes of containers that the upgrade replaced.
+  replaced_volumes=$(project_containers -q |
+    xargs docker inspect --format '{{range .Mounts}}{{if eq .Type "volume"}}{{println .Name}}{{end}}{{end}}')
 
   echo '==> Upgrading to the rootful image'
   printf '%s\n' "$rootful_values" >>"$work/values.yaml"
