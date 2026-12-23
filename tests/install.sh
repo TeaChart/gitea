@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: tests/install.sh rootless|rootful|custom-ports
+# Usage: tests/install.sh rootless|rootful|custom-ports|switch-to-rootful
 # TEACHART selects the CLI. DIAGNOSTICS_FILE receives container logs on failure instead of stderr.
 
 set -euo pipefail
@@ -13,12 +13,11 @@ case_name=${1:-}
 http_port=3000
 ssh_port=2222
 case_values=
-case "$case_name" in
-  rootless) ;;
-  rootful)
-    case_values='image:
+rootful_values='image:
   rootless: false'
-    ;;
+case "$case_name" in
+  rootless | switch-to-rootful) ;;
+  rootful) case_values=$rootful_values ;;
   custom-ports)
     http_port=8080
     ssh_port=2200
@@ -28,7 +27,7 @@ case "$case_name" in
   ssh:
     port: 2022'
     ;;
-  *) die "usage: $0 rootless|rootful|custom-ports" ;;
+  *) die "usage: $0 rootless|rootful|custom-ports|switch-to-rootful" ;;
 esac
 
 teachart=${TEACHART:-teachart}
@@ -153,14 +152,24 @@ runner_online() {
     jq -e 'any(.runners[]?; .status == "online" and (.disabled | not))' >/dev/null 2>&1
 }
 
+wait_for_gitea() {
+  echo "==> Waiting for $base_url"
+  retry 60 5 web_responds || die "$base_url did not respond"
+  retry 30 5 admin_can_log_in || die 'the admin user cannot log in with the configured password'
+}
+
+latest_commit() {
+  local commits
+  commits=$(api GET "repos/$admin_user/$repo_name/commits?limit=1") || die "listing commits failed: $commits"
+  jq -er '.[0].sha' <<<"$commits" || die 'the repository has no commits'
+}
+
 echo "==> Installing $project_name ($case_name)"
 installed=true
 "$teachart" install --dir "$chart_dir" --project-directory "$project_dir" -p "$project_name" \
   --quiet-pull -f "$work/values.yaml" 2>&1 | mask || die 'teachart install failed'
 
-echo "==> Waiting for $base_url"
-retry 60 5 web_responds || die "$base_url did not respond"
-retry 30 5 admin_can_log_in || die 'the admin user cannot log in with the configured password'
+wait_for_gitea
 
 echo '==> Waiting for the runner'
 retry 60 5 runner_online || die 'the runner did not come online'
@@ -172,8 +181,7 @@ repo=$(api POST user/repos --data \
   die "creating the repository failed: $repo"
 clone_url=$(jq -er .clone_url <<<"$repo") || die 'the API returned no clone_url'
 ssh_url=$(jq -er .ssh_url <<<"$repo") || die 'the API returned no ssh_url'
-commits=$(api GET "repos/$admin_user/$repo_name/commits?limit=1") || die "listing commits failed: $commits"
-commit=$(jq -er '.[0].sha' <<<"$commits") || die 'the repository has no initial commit'
+commit=$(latest_commit)
 
 echo "clone_url: $clone_url"
 echo "ssh_url: $ssh_url"
@@ -206,5 +214,54 @@ check_clone() {
 
 check_clone http "$clone_url"
 check_clone ssh "$ssh_url"
+
+inspect_service() {
+  local id
+  id=$(project_containers -q --filter "label=com.docker.compose.service=$1")
+  [ -n "$id" ] || die "there is no $1 container"
+  docker inspect --format "$2" "$id"
+}
+
+configuration_finished() {
+  [ "$(inspect_service gitea-config '{{.State.Status}} {{.State.ExitCode}}')" = 'exited 0' ]
+}
+
+push_commit() {
+  local dir=$1
+  git -C "$dir" -c user.name=test -c user.email=test@example.com commit --quiet --allow-empty -m 'Test push'
+  timeout 60 git -C "$dir" push --quiet origin HEAD 2>&1 | mask || die 'pushing over ssh failed'
+  [ "$(latest_commit)" = "$(git -C "$dir" rev-parse HEAD)" ] || die 'the pushed commit did not arrive'
+}
+
+switch_to_rootful() {
+  local rootless_image image restarts state
+  rootless_image=$(inspect_service gitea '{{.Config.Image}}')
+  [[ "$rootless_image" == *-rootless ]] || die "expected a rootless image before the switch, got $rootless_image"
+
+  echo '==> Upgrading to the rootful image'
+  printf '%s\n' "$rootful_values" >>"$work/values.yaml"
+  "$teachart" upgrade --project-directory "$project_dir" -p "$project_name" \
+    --quiet-pull -f "$work/values.yaml" 2>&1 | mask || die 'teachart upgrade failed'
+  wait_for_gitea
+  retry 60 5 configuration_finished || die 'gitea-config did not finish successfully'
+
+  image=$(inspect_service gitea '{{.Config.Image}}')
+  [ "$image" = "${rootless_image%-rootless}" ] || die "expected the rootful image after the switch, got $image"
+  restarts=$(inspect_service gitea '{{.RestartCount}}')
+
+  # The rootful image has its own SSH host key.
+  rm -f -- "$work/known_hosts"
+  check_clone http "$clone_url"
+  check_clone ssh "$ssh_url"
+  echo '==> Pushing over ssh'
+  push_commit "$work/clone-ssh"
+
+  state=$(inspect_service gitea '{{.State.Status}} {{.RestartCount}}')
+  [ "$state" = "running $restarts" ] || die "the gitea container is not stable: $state, had $restarts restarts"
+}
+
+if [ "$case_name" = switch-to-rootful ]; then
+  switch_to_rootful
+fi
 
 echo "PASS: $case_name"
